@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Alert, App, Button, Checkbox, Form, Input, Modal, Tag } from 'antd'
 import { CheckCircleFilled, LockOutlined, SafetyCertificateOutlined, UserOutlined } from '@ant-design/icons'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { APP_SUBTITLE, APP_TITLE } from '@/config/app'
 import { DASHBOARD_PATH, navTree } from '@/config/menu'
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '@/config/roles'
 import { DEMO_ENABLED, changePassword } from '@/services/auth'
@@ -149,8 +150,8 @@ export function LoginPage() {
           <div className="login-card__brand">
             <span className="app-brand__mark">脸</span>
             <span>
-              <b>人脸通 · BS 管理平台</b>
-              <em>Card · Consume · Access</em>
+              <b>{APP_TITLE}</b>
+              <em>{APP_SUBTITLE}</em>
             </span>
           </div>
           <div className="login-card__eyebrow">Sign in</div>
@@ -245,7 +246,7 @@ export function LoginPage() {
           )}
 
           <div className="login-foot">
-            人脸通 BS 管理平台 · 与 CS 客户端并行运行
+            {APP_TITLE} · 与 CS 客户端并行运行
             <br />
             登录、越权访问与高风险操作均在后端留痕
           </div>

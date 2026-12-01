@@ -102,3 +102,51 @@ export const api = {
     return client.request({ url, method: 'DELETE', ...config }) as unknown as Promise<T>
   },
 }
+
+/**
+ * 兼容主前端卡务页面的调用签名：传入 axios 配置，直接返回拦截器解包后的数据。
+ * 卡务 service 大量使用 `request<T>({ url, method, params/data })` 形式，保留同一写法便于双端同步。
+ */
+export async function request<T>(config: AxiosRequestConfig): Promise<T> {
+  return (await instance.request(config)) as unknown as T
+}
+
+/**
+ * 二进制通道：导出下载需要读 Content-Disposition 响应头，照片流需要原始 Blob，
+ * 统一解包拦截器会丢掉响应头，因此单独维护一份实例。
+ */
+export const blobClient = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
+  timeout: 120000,
+})
+
+blobClient.interceptors.request.use((config) => {
+  const token = readString(STORAGE_KEYS.token)
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  config.headers['X-Client'] = 'psnmgr-bs'
+  return config
+})
+
+// 后端在导出失败时仍返回统一 JSON（此时响应被转为 Blob），这里还原成可读错误
+blobClient.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const payload = error.response?.data
+    if (payload instanceof Blob) {
+      try {
+        const text = await payload.text()
+        const body = JSON.parse(text) as { message?: string }
+        throw new ApiError(body?.message || '文件读取失败，请稍后重试', {
+          status: error.response?.status,
+          kind: 'server',
+        })
+      } catch (parseError) {
+        if (parseError instanceof ApiError) throw parseError
+      }
+    }
+    throw new ApiError(error.message || '网络异常或服务不可用', {
+      status: error.response?.status,
+      kind: error.response ? 'server' : 'network',
+    })
+  },
+)

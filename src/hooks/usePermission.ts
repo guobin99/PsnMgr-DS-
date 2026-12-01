@@ -26,6 +26,8 @@ export function usePermission() {
       canAll,
       /** 与主前端页面保持一致的别名：按权限码判定单个操作是否可见 */
       has: can,
+      /** 多权限码任一命中：出纳授权需要同时兼容 card 域与 system 域 */
+      hasAny: canAny,
       describe: describePermission,
     }),
     [permissions, user, can, canAny, canAll],

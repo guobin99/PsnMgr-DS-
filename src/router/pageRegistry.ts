@@ -25,6 +25,31 @@ const registry: Record<string, ComponentType> = {
   '/system/log/login': lazy(() => import('@/pages/system/LoginLogPage')),
   '/system/log/oper': lazy(() => import('@/pages/system/OperLogPage')),
   '/system/log/sync': lazy(() => import('@/pages/system/SyncLogPage')),
+
+  // 卡务中心-人员与组织
+  '/card/person': lazy(() => import('@/pages/card/PersonPage')),
+  '/card/dept': lazy(() => import('@/pages/card/DeptPage')),
+  '/card/code': lazy(() => import('@/pages/card/CodePage')),
+  '/card/face': lazy(() => import('@/pages/card/FacePage')),
+  '/card/import': lazy(() => import('@/pages/card/ImportPage')),
+
+  // 卡务中心-账户与卡
+  '/card/account': lazy(() => import('@/pages/card/AccountInfoPage')),
+  '/card/account-type': lazy(() => import('@/pages/card/AccountTypePage')),
+  '/card/account-open': lazy(() => import('@/pages/card/AccountOpenPage')),
+  '/card/freeze': lazy(() => import('@/pages/card/FreezePage')),
+  '/card/card-change': lazy(() => import('@/pages/card/CardChangePage')),
+  '/card/card-loss': lazy(() => import('@/pages/card/CardLossPage')),
+  '/card/card-import': lazy(() => import('@/pages/card/IdCardImportPage')),
+  '/card/personal': lazy(() => import('@/pages/card/PersonalAccountPage')),
+
+  // 卡务中心-资金业务
+  '/card/recharge': lazy(() => import('@/pages/card/RechargePage')),
+  '/card/withdraw': lazy(() => import('@/pages/card/WithdrawPage')),
+  '/card/transfer': lazy(() => import('@/pages/card/TransferPage')),
+  '/card/subsidy': lazy(() => import('@/pages/card/SubsidyPage')),
+  '/card/cashier-auth': lazy(() => import('@/pages/card/CashierAuthPage')),
+  '/card/pay-order': lazy(() => import('@/pages/card/PayOrderPage')),
 }
 
 /** 查找路径对应的真实页面；未注册返回 null，由调用方回退占位组件 */
