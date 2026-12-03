@@ -11,6 +11,8 @@ import type {
   CardAccountTypeSavePayload,
   CardAccountTypeUsageOptions,
   CardAccountUpdatePayload,
+  CardIssuePayload,
+  CardIssueResult,
   CardAlterRow,
   CardAvailability,
   CardCardRow,
@@ -73,7 +75,7 @@ async function download(url: string, params: Record<string, unknown> | undefined
 
 /* ---------------- 账户信息设置 ---------------- */
 
-/** 账户信息为全局单记录参数，接口只有一条路径，不再按卡类寻址 */
+/** 账户信息为全局单记录参数，接口只有一条路径，不再按帐户类别寻址 */
 export function fetchAccountInfo(): Promise<CardAccountInfoRow> {
   return request<CardAccountInfoRow>({ url: '/card/account-info', method: 'get' });
 }
@@ -164,6 +166,11 @@ export function openAccount(data: CardAccountOpenPayload): Promise<CardAccountOp
   return request<CardAccountOpenResult>({ url: '/card/accounts/open', method: 'post', data });
 }
 
+/** 开卡：为已开户的虚拟账户绑定卡号；不动余额与流水 */
+export function issueCard(personId: number, data: CardIssuePayload): Promise<CardIssueResult> {
+  return request<CardIssueResult>({ url: `/card/accounts/${personId}/issue-card`, method: 'post', data });
+}
+
 export function fetchAccount(personId: number): Promise<CardAccountRow> {
   return request<CardAccountRow>({ url: `/card/accounts/${personId}`, method: 'get' });
 }
@@ -199,7 +206,7 @@ export function fetchCloseRecord(id: number): Promise<CardCloseRecordRow> {
   return request<CardCloseRecordRow>({ url: `/card/accounts/close-records/${id}`, method: 'get' });
 }
 
-/** 导出已开户账户 xlsx（含卡密码明文，供柜面核对） */
+/** 导出已开户账户 xlsx（含帐户密码明文，供柜面核对） */
 export function exportAccounts(params: {
   keyword?: string;
   typeNo?: string;

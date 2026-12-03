@@ -322,7 +322,7 @@ export default function ImportPage() {
             <Button icon={<DownloadOutlined />} onClick={handleTemplate}>
               下载导入模板
             </Button>
-            <span className="card-muted">模板列：人员编号、姓名、部门编号、部门名称、卡号、人员类型、性别、出生日期、手机、身份证号、民族、职务、参加工作时间、备注</span>
+            <span className="card-muted">模板列：人员编号、姓名、部门编号、部门名称、卡号、帐户类别、人员类型、性别、出生日期、手机、身份证号、民族、职务、参加工作时间、备注（填了有效帐户类别且人员未开户时自动开户，帐户密码默认 1111）</span>
           </Space>
           <Space wrap>
             <span>导入模式</span>
@@ -369,11 +369,12 @@ export default function ImportPage() {
             </Space>
           }
         >
-          <Descriptions size="small" column={5} bordered items={[
+          <Descriptions size="small" column={6} bordered items={[
             { key: 'total', label: '总行数', children: preview.total },
             { key: 'create', label: '将新增', children: preview.createCount },
             { key: 'update', label: '将更新', children: preview.updateCount },
             { key: 'skip', label: '将跳过', children: preview.skipCount },
+            { key: 'autoOpen', label: '将自动开户', children: preview.autoOpenCount ?? 0 },
             { key: 'error', label: '校验不通过', children: preview.errorCount },
           ]} />
           {preview.errorCount > 0 ? (

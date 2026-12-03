@@ -49,6 +49,7 @@ import { cardStateTag, money, newRequestNo } from './accountShared';
 import { reportCardWrite } from '@/services/cardReaderApi';
 import { toCardTypeNo } from '@/services/cardReader';
 import ReadCardButton from '@/components/CardReader/ReadCardButton';
+import IssueCardModal, { type IssueCardTarget } from '@/components/CardReader/IssueCardModal';
 
 interface OpenFormValues {
   TypeNo: string;
@@ -116,6 +117,7 @@ export default function AccountOpenPage() {
 
   const [options, setOptions] = useState<CardOpenOptions | null>(null);
   const [openTarget, setOpenTarget] = useState<CardAccountRow | null>(null);
+  const [issueTarget, setIssueTarget] = useState<IssueCardTarget | null>(null);
   const [openSaving, setOpenSaving] = useState(false);
   const [cardCheck, setCardCheck] = useState<string>('');
   const [openForm] = Form.useForm<OpenFormValues>();
@@ -123,7 +125,7 @@ export default function AccountOpenPage() {
   const [editTarget, setEditTarget] = useState<CardAccountRow | null>(null);
   const [editSaving, setEditSaving] = useState(false);
   const [editForm] = Form.useForm<UpdateFormValues>();
-  // 卡类变更时实时提示确认项
+  // 帐户类别变更时实时提示确认项
   const editTypeNo = Form.useWatch('TypeNo', editForm);
 
   const [closeTarget, setCloseTarget] = useState<CardAccountRow | null>(null);
@@ -348,10 +350,10 @@ export default function AccountOpenPage() {
       content: (
         <ul style={{ paddingLeft: 18, lineHeight: 1.9, margin: 0 }}>
           <li>卡号：{issuedCardNo}</li>
-          <li>卡类：{values.TypeNo}</li>
+          <li>帐户类别：{values.TypeNo}</li>
           <li>主账户：¥{money(values.MainFund ?? 0)}</li>
           {Number(values.SmallFund) > 0 ? <li>小账户：¥{money(values.SmallFund ?? 0)}</li> : null}
-          {cardPassword ? <li>卡密码：{cardPassword}</li> : <li>卡密码：不写入（卡密码需为 1~5 位数字）</li>}
+          {cardPassword ? <li>帐户密码：{cardPassword}</li> : <li>帐户密码：不写入（帐户密码需为 1~5 位数字）</li>}
           {canWriteName ? <li>姓名：{personName}</li> : null}
           <li style={{ color: '#8c8c8c' }}>
             写入约需 2 秒，写后自动回读校验；<b>写卡成功后才会建立账户</b>，写卡失败不会在系统里留下半开的账户
@@ -440,7 +442,7 @@ export default function AccountOpenPage() {
           if (!cardWritten) {
             // 卡没写成功：账户也没建，库里是干净的
             message.error(`未写卡，账户也未建立：${text}`);
-            // 参数问题让对话框关掉、回表单改；设备/放卡类问题保持对话框，方便直接重试
+            // 参数问题让对话框关掉、回表单改；设备/放帐户类别问题保持对话框，方便直接重试
             if (needFixForm) return;
             throw error instanceof Error ? error : new Error(text);
           }
@@ -468,13 +470,13 @@ export default function AccountOpenPage() {
   const openEditModal = async (record: CardAccountRow) => {
     setEditTarget(record);
     editForm.resetFields();
-    // 「卡类」下拉依赖 open-options，未加载过时先取一次，
-    // 否则卡类与有效期会因为选项为空、值未回填而显示不出来
+    // 「帐户类别」下拉依赖 open-options，未加载过时先取一次，
+    // 否则帐户类别与有效期会因为选项为空、值未回填而显示不出来
     if (!options) {
       try {
         setOptions(await fetchOpenOptions());
       } catch (error) {
-        message.error(error instanceof Error ? error.message : '读取卡类失败');
+        message.error(error instanceof Error ? error.message : '读取帐户类别失败');
       }
     }
     editForm.setFieldsValue({
@@ -606,7 +608,7 @@ export default function AccountOpenPage() {
       ...base,
       { title: '卡号', dataIndex: 'cardNo', key: 'cardNo', width: 130, render: (value: string | null) => value || '-' },
       {
-        title: '卡类',
+        title: '帐户类别',
         key: 'typeNo',
         width: 150,
         render: (_, record) => (record.typeNo ? `${record.typeNo} ${record.typeName ?? ''}` : '-'),
@@ -675,10 +677,28 @@ export default function AccountOpenPage() {
       {
         title: '操作',
         key: 'actions',
-        width: 150,
+        width: 210,
         fixed: 'right',
         render: (_, record) => (
           <Space size="small">
+            {/* 已开户但未填卡号（虚拟账户）时提供开卡入口 */}
+            {has('card:accountOpen:open') && !record.cardNo && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() =>
+                  setIssueTarget({
+                    personId: record.personId,
+                    personName: record.personName,
+                    personNo: record.personNo,
+                    cardTypeNo: record.typeNo,
+                    cardTypeName: record.typeName,
+                  })
+                }
+              >
+                开卡
+              </Button>
+            )}
             {has('card:accountOpen:update') && (
               <Button type="link" size="small" onClick={() => void openEditModal(record)}>
                 改卡
@@ -804,7 +824,7 @@ export default function AccountOpenPage() {
                 allowClear
                 showSearch
                 style={{ width: 190 }}
-                placeholder="卡类"
+                placeholder="帐户类别"
                 value={typeNo}
                 onChange={(value) => {
                   setPage(1);
@@ -949,12 +969,12 @@ export default function AccountOpenPage() {
             showIcon
             style={{ marginBottom: 12 }}
             message="IC 卡开户：先写卡，写卡成功后才保存账户"
-            description="点「确认开户」后先把卡号、卡类、金额写进卡片并回读校验，写卡成功才在系统里建立账户；写卡失败不会留下「库里有账户、卡里是空白卡」的半开状态。ID 卡与不填卡号的虚拟账户直接保存。"
+            description="点「确认开户」后先把卡号、帐户类别、金额写进卡片并回读校验，写卡成功才在系统里建立账户；写卡失败不会留下「库里有账户、卡里是空白卡」的半开状态。ID 卡与不填卡号的虚拟账户直接保存。"
           />
         ) : null}
         <Form form={openForm} layout="vertical">
           <div className="card-form-grid">
-            <Form.Item name="TypeNo" label="卡类" rules={[{ required: true, message: '请选择卡类' }]}>
+            <Form.Item name="TypeNo" label="帐户类别" rules={[{ required: true, message: '请选择帐户类别' }]}>
               <Select
                 showSearch
                 optionFilterProp="label"
@@ -1027,10 +1047,10 @@ export default function AccountOpenPage() {
             >
               <Input maxLength={12} disabled={!options?.isIcCard} placeholder="仅 IC 卡可填" />
             </Form.Item>
-            <Form.Item name="Password" label="卡密码" extra="留空表示开户后不设密码；按 CS EncryptStr 加密存入 Card_Password">
+            <Form.Item name="Password" label="帐户密码" extra="留空表示开户后不设密码；按 CS EncryptStr 加密存入 Card_Password">
               <Input.Password maxLength={20} autoComplete="new-password" />
             </Form.Item>
-            <Form.Item name="ValidDate" label="有效期" extra="默认取卡类的有效天数，可手工调整">
+            <Form.Item name="ValidDate" label="有效期" extra="默认取帐户类别的有效天数，可手工调整">
               <DatePicker style={{ width: '100%' }} format="YYYY-MM-DD" />
             </Form.Item>
             <Form.Item
@@ -1084,11 +1104,11 @@ export default function AccountOpenPage() {
           type="info"
           showIcon
           message="卡号变更请走「换卡与补卡」"
-          description="本页只改卡类、有效期与密码；卡号与余额变更需在换卡、开户充值中处理。"
+          description="本页只改帐户类别、有效期与密码；卡号与余额变更需在换卡、开户充值中处理。"
         />
         <Form form={editForm} layout="vertical">
           <div className="card-form-grid">
-            <Form.Item name="TypeNo" label="卡类" rules={[{ required: true, message: '请选择卡类' }]}>
+            <Form.Item name="TypeNo" label="帐户类别" rules={[{ required: true, message: '请选择帐户类别' }]}>
               <Select
                 showSearch
                 optionFilterProp="label"
@@ -1097,7 +1117,7 @@ export default function AccountOpenPage() {
                   label: `${item.typeNo} ${item.typeName ?? ''}（有效期 ${item.validity ?? 0} 天）`,
                 }))}
                 onChange={(value) => {
-                  // 换卡类时按新卡类的有效天数重算有效期，与原卡类一致时保留原值
+                  // 换帐户类别时按新帐户类别的有效天数重算有效期，与原帐户类别一致时保留原值
                   const type = cardTypes.find((item) => item.typeNo === value);
                   if (type && value !== editTarget?.typeNo) {
                     editForm.setFieldValue('ValidDate', dayjs().add(type.validity ?? 365, 'day'));
@@ -1109,12 +1129,12 @@ export default function AccountOpenPage() {
               <DatePicker style={{ width: '100%' }} format="YYYY-MM-DD" />
             </Form.Item>
           </div>
-          <Form.Item name="Password" label="卡密码" extra="已带出 Card_Password 解密后的当前密码，留空表示不修改">
+          <Form.Item name="Password" label="帐户密码" extra="已带出 Card_Password 解密后的当前密码，留空表示不修改">
             <Input.Password maxLength={20} autoComplete="new-password" />
           </Form.Item>
           {editTarget && editTypeNo !== editTarget.typeNo ? (
             <Form.Item name="ConfirmTypeChange" valuePropName="checked">
-              <Checkbox>确认变更卡类（消费折扣、限额将按新卡类执行）</Checkbox>
+              <Checkbox>确认变更帐户类别（消费折扣、限额将按新帐户类别执行）</Checkbox>
             </Form.Item>
           ) : null}
         </Form>
@@ -1154,7 +1174,7 @@ export default function AccountOpenPage() {
         ) : closePreview ? (
           <Descriptions size="small" bordered column={2} style={{ marginBottom: 12 }}>
             <Descriptions.Item label="卡号">{closePreview.cardNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label="卡类">
+            <Descriptions.Item label="帐户类别">
               {closePreview.typeNo ? `${closePreview.typeNo} ${closePreview.typeName ?? ''}` : '-'}
             </Descriptions.Item>
             <Descriptions.Item label="卡状态">{cardStateTag(closePreview.cardState)}</Descriptions.Item>
@@ -1231,6 +1251,16 @@ export default function AccountOpenPage() {
         </Form>
       </Modal>
 
+      <IssueCardModal
+        open={issueTarget !== null}
+        target={issueTarget}
+        options={options}
+        onClose={() => setIssueTarget(null)}
+        onSuccess={() => {
+          setIssueTarget(null);
+          void loadRows();
+        }}
+      />
     </div>
   );
 }

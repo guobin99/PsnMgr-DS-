@@ -277,6 +277,8 @@ export interface CardImportPreview {
   updateCount: number;
   skipCount: number;
   errorCount: number;
+  /** 填了有效帐户类别且未开户、将在提交时自动开户的行数 */
+  autoOpenCount?: number;
   errors: Array<{ row: number; column?: string; code?: string; message?: string }>;
 }
 

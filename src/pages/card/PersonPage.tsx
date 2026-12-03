@@ -4,11 +4,14 @@ import {
   AutoComplete,
   Button,
   Card,
+  Checkbox,
   Col,
   DatePicker,
   Drawer,
   Form,
   Input,
+  InputNumber,
+  Modal,
   Popconfirm,
   Radio,
   Row,
@@ -48,6 +51,8 @@ import {
   updateCardPerson,
 } from '@/services/card';
 import type { CardDeptNode, CardPerson, CardPersonSavePayload, CardPersonSortBy } from '@/types/card';
+import { fetchOpenOptions, openAccount } from '@/services/cardAccount';
+import type { CardOpenOptions } from '@/types/cardAccount';
 import {
   CardDeptSearchRow,
   CardDeptTreePanel,
@@ -59,6 +64,8 @@ import {
   sexText,
 } from './shared';
 import ReadCardButton from '@/components/CardReader/ReadCardButton';
+import IssueCardModal, { type IssueCardTarget } from '@/components/CardReader/IssueCardModal';
+import { newRequestNo } from './accountShared';
 
 interface PersonFormValues {
   PersonNo?: string;
@@ -82,6 +89,15 @@ interface PersonFormValues {
   OffWorkDate?: Dayjs | null;
   Remark?: string;
   Systems?: string[];
+}
+
+interface OpenFormValues {
+  TypeNo: string;
+  CardNo?: string;
+  Password: string;
+  ValidDate?: Dayjs | null;
+  MainFund?: number | null;
+  ConfirmBlacklist?: boolean;
 }
 
 interface CodeOption {
@@ -165,6 +181,13 @@ export default function PersonPage() {
   const [editing, setEditing] = useState<CardPerson | null>(null);
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm<PersonFormValues>();
+
+  // 人员档案便捷开户：不跳转页面，直接在档案页弹窗完成开户（与账户与卡模块共用同一接口）
+  const [openTarget, setOpenTarget] = useState<CardPerson | null>(null);
+  const [openSaving, setOpenSaving] = useState(false);
+  const [openForm] = Form.useForm<OpenFormValues>();
+  const [openOptions, setOpenOptions] = useState<CardOpenOptions | null>(null);
+  const [issueTarget, setIssueTarget] = useState<IssueCardTarget | null>(null);
 
   const loadDeptTree = useCallback(() => {
     setDeptLoading(true);
@@ -311,6 +334,75 @@ export default function PersonPage() {
   const closeEditor = () => {
     setDrawerOpen(false);
     setEditing(null);
+  };
+
+  /** 打开便捷开户弹窗：账户类别下拉按需加载，密码默认 1111 */
+  const handleOpen = async (record: CardPerson) => {
+    setOpenTarget(record);
+    openForm.resetFields();
+    openForm.setFieldsValue({ Password: '1111', MainFund: 0 });
+    if (!openOptions) {
+      try {
+        setOpenOptions(await fetchOpenOptions());
+      } catch {
+        setOpenOptions(null);
+      }
+    }
+  };
+
+  const closeOpen = () => {
+    setOpenTarget(null);
+    openForm.resetFields();
+  };
+
+  /** 打开开卡弹窗：为已开户但卡号为空的虚拟账户绑定卡号，选项按需加载 */
+  const handleIssue = async (record: CardPerson) => {
+    setIssueTarget({
+      personId: record.personId,
+      personName: record.personName,
+      personNo: record.personNo,
+      cardTypeNo: record.cardTypeNo,
+      cardTypeName: record.cardTypeName,
+    });
+    if (!openOptions) {
+      try {
+        setOpenOptions(await fetchOpenOptions());
+      } catch {
+        setOpenOptions(null);
+      }
+    }
+  };
+
+  const submitOpen = async () => {
+    if (!openTarget) return;
+    let values: OpenFormValues;
+    try {
+      values = await openForm.validateFields();
+    } catch {
+      return;
+    }
+    setOpenSaving(true);
+    try {
+      await openAccount({
+        PersonId: openTarget.personId,
+        TypeNo: values.TypeNo,
+        CardNo: values.CardNo?.trim() || undefined,
+        Password: values.Password?.trim() || undefined,
+        ValidDate: values.ValidDate ? values.ValidDate.format('YYYY-MM-DD') : undefined,
+        MainFund: values.MainFund ?? 0,
+        ConfirmBlacklist: values.ConfirmBlacklist === true,
+        Remark: '人员档案便捷开户',
+        RequestNo: newRequestNo(),
+      });
+      message.success('开户完成');
+      closeOpen();
+      loadList();
+      loadDeptTree();
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : '开户失败');
+    } finally {
+      setOpenSaving(false);
+    }
   };
 
   const toPayload = (values: PersonFormValues): CardPersonSavePayload => ({
@@ -604,13 +696,23 @@ export default function PersonPage() {
     {
       title: '操作',
       key: 'actions',
-      width: 190,
+      width: 230,
       fixed: 'right',
       render: (_, record) => (
         <Space size="small" wrap>
           {has('card:person:update') && !record.isDel && (
             <Button type="link" size="small" onClick={() => openEdit(record)}>
               编辑
+            </Button>
+          )}
+          {has('card:accountOpen:open') && !record.isDel && !record.cardTypeNo && (
+            <Button type="link" size="small" onClick={() => handleOpen(record)}>
+              开户
+            </Button>
+          )}
+          {has('card:accountOpen:open') && !record.isDel && record.cardTypeNo && !record.cardNo && (
+            <Button type="link" size="small" onClick={() => void handleIssue(record)}>
+              开卡
             </Button>
           )}
           {has('card:person:update') && !record.isDel && (
@@ -1057,6 +1159,71 @@ export default function PersonPage() {
           />
         </Form>
       </Drawer>
+
+      <Modal
+        title={`便捷开户 - ${openTarget?.personName ?? ''}`}
+        open={openTarget !== null}
+        onCancel={closeOpen}
+        onOk={submitOpen}
+        confirmLoading={openSaving}
+        okText="确认开户"
+        cancelText="取消"
+        destroyOnClose
+        width={520}
+      >
+        <Form form={openForm} layout="vertical" preserve={false}>
+          <Form.Item label="人员">
+            <Input readOnly value={`${openTarget?.personNo ?? ''} ${openTarget?.personName ?? ''}`.trim()} />
+          </Form.Item>
+          <Form.Item
+            name="TypeNo"
+            label="帐户类别"
+            rules={[{ required: true, message: '请选择帐户类别' }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder="请选择帐户类别"
+              options={(openOptions?.items ?? []).map((item) => ({
+                value: item.typeNo,
+                label: `${item.typeNo} ${item.typeName ?? ''}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="CardNo"
+            label="卡号"
+            extra="可不填；不填则建立无卡号的虚拟账户"
+          >
+            <Input maxLength={12} placeholder="选填" />
+          </Form.Item>
+          <Form.Item
+            name="Password"
+            label="帐户密码"
+            rules={[{ required: true, message: '请输入帐户密码' }]}
+            extra="默认 1111"
+          >
+            <Input maxLength={5} />
+          </Form.Item>
+          <Form.Item name="MainFund" label="主账户金额">
+            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="ConfirmBlacklist" valuePropName="checked">
+            <Checkbox>卡号在黑名单中时仍确认开户</Checkbox>
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <IssueCardModal
+        open={issueTarget !== null}
+        target={issueTarget}
+        options={openOptions}
+        onClose={() => setIssueTarget(null)}
+        onSuccess={() => {
+          setIssueTarget(null);
+          loadList();
+        }}
+      />
     </div>
   );
 }

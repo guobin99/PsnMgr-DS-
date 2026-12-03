@@ -96,7 +96,7 @@ const DATA_TYPE_OPTIONS = [
 /**
  * 补贴发放：三段式（发放设置 / 批次与名单 / 动作区）。
  * 发放分两阶段：先建批次只写名单，再逐人一个事务写 ST_Subsidy 与 ST_Card。
- * 只使用补贴的卡类（Is_OnlySubsidy = 1）补贴余额被本次金额覆盖，其他卡类累加。
+ * 只使用补贴的帐户类别（Is_OnlySubsidy = 1）补贴余额被本次金额覆盖，其他帐户类别累加。
  */
 export default function SubsidyPage() {
   const { message } = App.useApp();
@@ -159,7 +159,7 @@ export default function SubsidyPage() {
       })
       .catch((error) => {
         setTypeOptions([]);
-        setTypeForbidden(error instanceof Error ? error.message : '卡类列表不可用');
+        setTypeForbidden(error instanceof Error ? error.message : '帐户类别列表不可用');
       });
   }, []);
 
@@ -640,8 +640,8 @@ export default function SubsidyPage() {
               <Col span={6}>
                 <Form.Item
                   name="TypeNos"
-                  label="卡类范围"
-                  extra={typeForbidden ? `卡类列表不可用：${typeForbidden}` : undefined}
+                  label="帐户类别范围"
+                  extra={typeForbidden ? `帐户类别列表不可用：${typeForbidden}` : undefined}
                 >
                   <Select
                     mode="multiple"
@@ -661,7 +661,7 @@ export default function SubsidyPage() {
                   label="指定人员"
                   extra={
                     <span>
-                      与部门、卡类任一命中即可，至少选择一项
+                      与部门、帐户类别任一命中即可，至少选择一项
                       <ReadCardButton
                         size="small"
                         type="text"
@@ -883,7 +883,7 @@ export default function SubsidyPage() {
           type="warning"
           showIcon
           message="确认后将立即逐人写库"
-          description="只使用补贴的卡类补贴余额被本次金额覆盖，其他卡类累加；主账户一律累加。"
+          description="只使用补贴的帐户类别补贴余额被本次金额覆盖，其他帐户类别累加；主账户一律累加。"
         />
       </Modal>
 

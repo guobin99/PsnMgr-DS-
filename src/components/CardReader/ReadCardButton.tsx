@@ -16,7 +16,7 @@ export interface CardNoReadResult {
   serialHex: string;
   /** 当前系统是否 IC 卡 */
   isIcCard: boolean;
-  /** IC 卡时的完整卡信息（含余额、卡类、姓名等），ID 卡时为 undefined */
+  /** IC 卡时的完整卡信息（含余额、帐户类别、姓名等），ID 卡时为 undefined */
   card?: IcCardInfo;
 }
 
@@ -252,7 +252,7 @@ export default function ReadCardButton({
         });
         const balance = typeof card.mainBalance === 'number' ? `卡内余额 ¥${card.mainBalance.toFixed(2)}` : '未读金额';
         message.success(
-          `读到卡号 ${card.cardNo || '（空白卡）'}，卡类 ${card.cardTypeNo ?? '-'}，${balance}，序列号 ${card.uid}`,
+          `读到卡号 ${card.cardNo || '（空白卡）'}，帐户类别 ${card.cardTypeNo ?? '-'}，${balance}，序列号 ${card.uid}`,
         );
         await compareWithServer(card);
       }

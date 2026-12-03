@@ -229,7 +229,7 @@ export default function PersonalAccountPage() {
         CardWritten: values.CardWritten === true,
         Remark: values.Remark?.trim() || undefined,
       });
-      message.success(result.synced ? '卡密码已修改，卡内与库内已同步' : '卡密码已修改，卡内未同步');
+      message.success(result.synced ? '帐户密码已修改，卡内与库内已同步' : '帐户密码已修改，卡内未同步');
       setPwdOpen(false);
       openDetail({
         personId: detail.person.personId,
@@ -248,7 +248,7 @@ export default function PersonalAccountPage() {
     { title: '姓名', dataIndex: 'personName', key: 'personName', width: 100 },
     { title: '部门', dataIndex: 'deptName', key: 'deptName', width: 170, render: (value: string | null) => value || '-' },
     { title: '卡号', dataIndex: 'cardNo', key: 'cardNo', width: 130, render: (value: string | null) => value || '-' },
-    { title: '卡类', key: 'typeNo', width: 150, render: (_, record) => (record.typeNo ? `${record.typeNo} ${record.typeName ?? ''}` : '-') },
+    { title: '帐户类别', key: 'typeNo', width: 150, render: (_, record) => (record.typeNo ? `${record.typeNo} ${record.typeName ?? ''}` : '-') },
     { title: '状态', key: 'cardState', width: 90, render: (_, record) => cardStateTagOf(record) },
     { title: '主账户', dataIndex: 'balance', key: 'balance', width: 110, align: 'right', render: (value: number | null, record) => (record.closed ? '-' : `¥${money(value)}`) },
     { title: '小账户', dataIndex: 'smallBalance', key: 'smallBalance', width: 110, align: 'right', render: (value: number | null, record) => (record.closed ? '-' : `¥${money(value)}`) },
@@ -410,7 +410,7 @@ export default function PersonalAccountPage() {
                 icon={<KeyOutlined />}
                 onClick={() => {
                   pwdForm.resetFields();
-                  pwdForm.setFieldsValue({ CardWritten: false, Remark: '后台修改卡密码' });
+                  pwdForm.setFieldsValue({ CardWritten: false, Remark: '后台修改帐户密码' });
                   setPwdOpen(true);
                 }}
               >
@@ -459,14 +459,14 @@ export default function PersonalAccountPage() {
                   personIsDel: detail.person.personIsDel,
                 })}
               </Descriptions.Item>
-              <Descriptions.Item label="卡类">
+              <Descriptions.Item label="帐户类别">
                 {detail.account.typeNo ? `${detail.account.typeNo} ${detail.account.typeName ?? ''}` : '-'}
               </Descriptions.Item>
               <Descriptions.Item label="开户时间">{formatDateTime(detail.account.newDate)}</Descriptions.Item>
               <Descriptions.Item label="有效期">
                 {detail.account.validDate ? detail.account.validDate.slice(0, 10) : '长期'}
               </Descriptions.Item>
-              <Descriptions.Item label="卡密码">
+              <Descriptions.Item label="帐户密码">
                 {detail.account.pwdConfigured === 1 ? <Tag color="green">已设置</Tag> : <Tag>未设置</Tag>}
               </Descriptions.Item>
               <Descriptions.Item label="最近更新">{formatDateTime(detail.account.updateTime)}</Descriptions.Item>
@@ -571,7 +571,7 @@ export default function PersonalAccountPage() {
       </Drawer>
 
       <Modal
-        title="修改卡密码"
+        title="修改帐户密码"
         open={pwdOpen}
         onOk={submitPwd}
         confirmLoading={pwdSaving}

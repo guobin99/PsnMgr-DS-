@@ -48,7 +48,7 @@ const PWD_COOLDOWN_SECONDS = 30;
 const PWD_COOLDOWN_AFTER = 3;
 
 /**
- * 用户取款：必须校验卡密码，可取款额 = 主账户余额 - 卡类最低余额。
+ * 用户取款：必须校验帐户密码，可取款额 = 主账户余额 - 帐户类别最低余额。
  * 「取全部」由参数 IsShowTakeAll 控制，语义为清空主账户与补贴，备注固定 Clear To 0。
  */
 export default function WithdrawPage() {
@@ -79,7 +79,7 @@ export default function WithdrawPage() {
   const subsidy = context?.subsidyFund ?? 0;
   const finalAmount = takeAll ? before : Number(amount) || 0;
   const afterBalance = before - finalAmount;
-  /** IC 卡判定与后端一致：卡类编号或账户信息的卡类型包含 IC */
+  /** IC 卡判定与后端一致：帐户类别编号或账户信息的卡类型包含 IC */
   const isIcCard = `${context?.typeNo ?? ''}${context?.infoCardType ?? ''}`.toUpperCase().includes('IC');
   const showTakeAllButton = (limits?.showTakeAll ?? 0) === 1;
 
@@ -138,24 +138,24 @@ export default function WithdrawPage() {
     form.resetFields();
   };
 
-  /** 单独校验卡密码，失败提示剩余次数并启动本地冷却 */
+  /** 单独校验帐户密码，失败提示剩余次数并启动本地冷却 */
   const handleVerifyPassword = async () => {
     if (!context) return;
     const password = form.getFieldValue('Password') as string | undefined;
     if (!password) {
-      message.warning('请输入卡密码');
+      message.warning('请输入帐户密码');
       return;
     }
     setVerifying(true);
     try {
       const result = await verifyWithdrawPassword({ PersonId: context.personId, Password: password });
       setPwdFailCount(0);
-      message.success(`卡密码校验通过，还可尝试 ${result.remaining} 次`);
+      message.success(`帐户密码校验通过，还可尝试 ${result.remaining} 次`);
     } catch (error) {
       const next = pwdFailCount + 1;
       setPwdFailCount(next);
       if (next >= PWD_COOLDOWN_AFTER) setCooldown(PWD_COOLDOWN_SECONDS);
-      message.error(error instanceof Error ? error.message : '卡密码错误');
+      message.error(error instanceof Error ? error.message : '帐户密码错误');
     } finally {
       setVerifying(false);
     }
@@ -172,7 +172,7 @@ export default function WithdrawPage() {
       }
     }
     if (!values.Password) {
-      message.error('请输入卡密码');
+      message.error('请输入帐户密码');
       return;
     }
     if (cooldown > 0) {
@@ -211,7 +211,7 @@ export default function WithdrawPage() {
         extra: [
           ['取款方式', result.takeAll ? '取全部（Clear To 0）' : '按金额取款'],
           ['取款后余额', `¥${toMoneyText(result.afterBalance)}`],
-          ['补贴处理', result.subsidyCleared ? '已按卡类规则清空' : '未清空'],
+          ['补贴处理', result.subsidyCleared ? '已按帐户类别规则清空' : '未清空'],
         ],
       });
       if (result.duplicate) message.warning('重复提交，已返回首次取款结果');
@@ -241,7 +241,7 @@ export default function WithdrawPage() {
           loading={loading}
           activePersonId={personId}
           onSelectPerson={(id) => loadContext({ personId: id })}
-          hint="取款必须校验卡密码，密码只用于比较，不落库、不写日志"
+          hint="取款必须校验帐户密码，密码只用于比较，不落库、不写日志"
           onScanCard={(card) => {
             if (!card.cardNo) {
               message.warning('这是一张空白卡，卡内还没有卡号');
@@ -257,7 +257,7 @@ export default function WithdrawPage() {
         <div className="system-toolbar fund-page-toolbar">
           <div className="fund-page-heading">
             <span className="card-toolbar-label">用户取款</span>
-            <small>核验卡密码后，从主账户支取现金</small>
+            <small>核验帐户密码后，从主账户支取现金</small>
           </div>
           <div className="fund-page-actions">
             <Button icon={<ReloadOutlined />} onClick={() => handleReadCard()} loading={loading}>
@@ -274,8 +274,8 @@ export default function WithdrawPage() {
           <FundEmptyWorkspace
             title="读取账户后即可办理取款"
             description="系统会自动计算可取款额，密码核验通过后再支付现金。"
-            steps={['读取卡号或检索并选择人员', '核对可取款额并校验卡密码', '确认卡号末四位，支付现金并记账']}
-            tips={['取款后仍需保留账户类别要求的保底余额', '卡密码仅用于核验，不保存、不写入日志', '取全部会清空主账户，请谨慎操作']}
+            steps={['读取卡号或检索并选择人员', '核对可取款额并校验帐户密码', '确认卡号末四位，支付现金并记账']}
+            tips={['取款后仍需保留账户类别要求的保底余额', '帐户密码仅用于核验，不保存、不写入日志', '取全部会清空主账户，请谨慎操作']}
           />
         ) : (
           <div className="fund-detail-layout">
@@ -319,7 +319,7 @@ export default function WithdrawPage() {
                   主账户 ¥{money(before)} · 保底 ¥{money(limits?.minBalance)}
                 </small>
                 <div>
-                  {!limits?.pwdConfigured ? <Tag color="red">未设置卡密码</Tag> : null}
+                  {!limits?.pwdConfigured ? <Tag color="red">未设置帐户密码</Tag> : null}
                   {limits?.lockUntil ? <Tag color="red">密码锁定至 {limits.lockUntil.slice(11, 16)}</Tag> : null}
                 </div>
               </div>
@@ -360,14 +360,14 @@ export default function WithdrawPage() {
 
                 <Form.Item
                   name="Password"
-                  label="卡密码"
-                  rules={[{ required: true, message: '请输入卡密码' }]}
+                  label="帐户密码"
+                  rules={[{ required: true, message: '请输入帐户密码' }]}
                   extra="密码仅用于校验，不落库、不写日志"
                 >
-                  <Input.Password size="large" maxLength={20} autoComplete="new-password" placeholder="输入卡密码" />
+                  <Input.Password size="large" maxLength={20} autoComplete="new-password" placeholder="输入帐户密码" />
                 </Form.Item>
                 <Button icon={<KeyOutlined />} loading={verifying} onClick={handleVerifyPassword} block>
-                  校验卡密码
+                  校验帐户密码
                 </Button>
 
                 {context && isIcCard ? (

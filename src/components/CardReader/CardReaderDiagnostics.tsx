@@ -104,7 +104,7 @@ export default function CardReaderDiagnostics({ open, onClose }: CardReaderDiagn
         setAmountProbe([]);
       }
       setRawBlocks([
-        { label: '12 扇区 0 块（卡信息）', hex: result.raw.s12b0 ?? '', note: '卡类/密码/校验/卡号/公司代码' },
+        { label: '12 扇区 0 块（卡信息）', hex: result.raw.s12b0 ?? '', note: '帐户类别/密码/校验/卡号/公司代码' },
         { label: '13 扇区 0 块（备份+姓名）', hex: result.raw.s13b0 ?? '', note: '前 8 字节为姓名（GBK）' },
         { label: '12 扇区 1 块（订餐/扩展）', hex: result.raw.s12b1 ?? '', note: '第 12、13 字节为订餐标记' },
         { label: '12 扇区 2 块（主金额）', hex: result.raw.s12b2 ?? '', note: '金额块' },
@@ -224,7 +224,7 @@ export default function CardReaderDiagnostics({ open, onClose }: CardReaderDiagn
             <Descriptions.Item label="卡号（十六进制）">
               {card.raw.s12b0 ? toHex(new Uint8Array(card.raw.s12b0.split(' ').map((v) => parseInt(v, 16))).subarray(5, 9)) : '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="卡类">{cardInfo?.cardTypeNo ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label="帐户类别">{cardInfo?.cardTypeNo ?? '-'}</Descriptions.Item>
             <Descriptions.Item label="密码">{cardInfo?.password ?? '-'}</Descriptions.Item>
             <Descriptions.Item label="公司代码">{cardInfo?.compCode ?? '-'}</Descriptions.Item>
             <Descriptions.Item label="12/0 校验反">

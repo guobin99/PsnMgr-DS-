@@ -121,7 +121,7 @@ export default function CardStateReportPage() {
           <Input
             allowClear
             style={{ width: 150 }}
-            placeholder="卡类编号（逗号分隔）"
+            placeholder="帐户类别编号（逗号分隔）"
             value={typeNos}
             onChange={(event) => setTypeNos(event.target.value)}
           />
@@ -170,7 +170,7 @@ export default function CardStateReportPage() {
         <ReportTable result={data?.table ?? null} loading={loading} pageSize={0} emptyText="没有可以统计的卡片" />
       </Card>
 
-      <Card size="small" title="部门 × 卡类矩阵" style={{ marginBottom: 12 }}>
+      <Card size="small" title="部门 × 帐户类别矩阵" style={{ marginBottom: 12 }}>
         <ReportTable
           result={data?.matrix ?? null}
           loading={loading}

@@ -44,15 +44,15 @@ import {
   type ReaderTrace,
 } from './types';
 
-/** 卡密码只能是 0~65535 的数字（卡内 2 字节），否则拒绝写入，避免把 0 写进卡里 */
+/** 帐户密码只能是 0~65535 的数字（卡内 2 字节），否则拒绝写入，避免把 0 写进卡里 */
 function normalizeCardPassword(input: string): string {
   const text = String(input).trim();
   if (!/^\d{1,5}$/.test(text)) {
-    throw new CardReaderError('UNKNOWN', `卡密码「${input}」不合法：卡内密码只能是 1~5 位数字（0~65535）`);
+    throw new CardReaderError('UNKNOWN', `帐户密码「${input}」不合法：卡内密码只能是 1~5 位数字（0~65535）`);
   }
   const value = Number(text);
   if (value > 65535) {
-    throw new CardReaderError('UNKNOWN', `卡密码 ${value} 超出卡内 2 字节范围（最大 65535）`);
+    throw new CardReaderError('UNKNOWN', `帐户密码 ${value} 超出卡内 2 字节范围（最大 65535）`);
   }
   return String(value).padStart(4, '0');
 }
@@ -258,7 +258,7 @@ class CardReaderService {
       if (needChecksum && !decoded.checksumOk) {
         throw new CardReaderError(
           'CHECKSUM_ERROR',
-          `卡信息块校验不自洽（读到卡号 ${decoded.cardNo || '空'}、卡类 ${decoded.cardTypeNo}），` +
+          `卡信息块校验不自洽（读到卡号 ${decoded.cardNo || '空'}、帐户类别 ${decoded.cardTypeNo}），` +
             '该卡可能不是本系统的一卡通卡，或读卡位置异常，请打开读卡器诊断核对 12 扇区 0 块原始数据',
           toHex(infoBlock),
         );
@@ -599,7 +599,7 @@ class CardReaderService {
       problems.push(`卡号应为 ${expectCardNo}，读回 ${info.cardNo || '(空)'}`);
     }
     if (request.cardTypeNo !== undefined && info.cardTypeNo !== request.cardTypeNo) {
-      problems.push(`卡类应为 ${request.cardTypeNo}，读回 ${info.cardTypeNo}`);
+      problems.push(`帐户类别应为 ${request.cardTypeNo}，读回 ${info.cardTypeNo}`);
     }
     if (request.compCode !== undefined && info.compCode !== request.compCode) {
       problems.push(`公司代码应为 ${request.compCode}，读回 ${info.compCode}`);

@@ -7,13 +7,13 @@ export const utilityDomain = defineDomain({
   label: '水控/巡更',
   icon: <ThunderboltOutlined />,
   permission: 'utility:view',
-  description: '水控卡类终端与采集汇总、巡更点位线路计划与记录',
+  description: '水控帐户类别终端与采集汇总、巡更点位线路计划与记录',
   groups: [
     {
       key: 'water',
       title: '水控管理',
       leaves: [
-        ['卡类设置', '/utility/water/card-type', 'utility:water:cardType'],
+        ['帐户类别设置', '/utility/water/card-type', 'utility:water:cardType'],
         ['终端机设置', '/utility/water/terminal', 'utility:water:terminal'],
         ['消费场合设置', '/utility/water/area', 'utility:water:area'],
         ['水控补贴机', '/utility/water/subsidy', 'utility:water:subsidy'],

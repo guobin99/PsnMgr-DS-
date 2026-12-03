@@ -94,7 +94,7 @@ export function fetchWithdrawContext(params: { personId?: number; cardNo?: strin
   return request<CardWithdrawContext>({ url: '/card/withdraws/context', method: 'get', params });
 }
 
-/** 卡密码单独校验，失败提示剩余次数；密码只用于比较，不落库、不写日志 */
+/** 帐户密码单独校验，失败提示剩余次数；密码只用于比较，不落库、不写日志 */
 export function verifyWithdrawPassword(payload: CardFundPasswordPayload): Promise<CardFundPasswordResult> {
   return request<CardFundPasswordResult>({ url: '/card/withdraws/verify-password', method: 'post', data: payload });
 }

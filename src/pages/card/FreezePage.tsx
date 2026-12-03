@@ -244,7 +244,7 @@ export default function FreezePage() {
     { title: '部门', dataIndex: 'deptName', key: 'deptName', width: 160, render: (value: string | null) => value || '-' },
     { title: '卡号', dataIndex: 'cardNo', key: 'cardNo', width: 130, render: (value: string | null) => value || '-' },
     {
-      title: '卡类',
+      title: '帐户类别',
       key: 'typeNo',
       width: 150,
       render: (_, record) => (record.typeNo ? `${record.typeNo} ${record.typeName ?? ''}` : '-'),
@@ -514,7 +514,7 @@ export default function FreezePage() {
               filterOption={(input, option) => String(option?.value ?? '').includes(input)}
             />
           </Form.Item>
-          <Form.Item name="Password" label="卡密码" extra="按系统参数 Card.PwdVerify.Mode 校验，无需校验时可留空">
+          <Form.Item name="Password" label="帐户密码" extra="按系统参数 Card.PwdVerify.Mode 校验，无需校验时可留空">
             <Input.Password maxLength={20} autoComplete="new-password" />
           </Form.Item>
           <Form.Item name="AuthCode" label="复核码" extra="管理员复核码（超级密码），二选一">
@@ -536,7 +536,7 @@ export default function FreezePage() {
           <Form.Item name="ReasonText" label="解冻原因" rules={[{ required: true, message: '请填写解冻原因' }]}>
             <Input maxLength={100} />
           </Form.Item>
-          <Form.Item name="Password" label="卡密码">
+          <Form.Item name="Password" label="帐户密码">
             <Input.Password maxLength={20} autoComplete="new-password" />
           </Form.Item>
           <Form.Item name="AuthCode" label="复核码">

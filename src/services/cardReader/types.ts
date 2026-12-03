@@ -39,7 +39,7 @@ export interface CardReaderConfig {
   writePersonName: boolean;
   /** 对应 CS 的 gIsNoUseSmall 取反：是否启用小账户（11 扇区 / 14 扇区备份） */
   useSmallAccount: boolean;
-  /** 卡密码是否随库同步（Card.Pwd.SyncCard），同步时改密需写卡 */
+  /** 帐户密码是否随库同步（Card.Pwd.SyncCard），同步时改密需写卡 */
   syncCardPassword: boolean;
   /** 资金业务是否必须先写卡后记账（Card.Fund.RequireCardWritten） */
   requireCardWritten: boolean;
@@ -113,9 +113,9 @@ export interface IcCardInfo {
   uidHex: string;
   /** 逻辑卡号（12 扇区 0 块第 5~8 字节），空白卡为空 */
   cardNo?: string;
-  /** 卡类编号（12 扇区 0 块第 0 字节） */
+  /** 帐户类别编号（12 扇区 0 块第 0 字节） */
   cardTypeNo?: number;
-  /** 卡密码（4 位，12 扇区 0 块第 1~2 字节） */
+  /** 帐户密码（4 位，12 扇区 0 块第 1~2 字节） */
   password?: string;
   /** 公司代码（12 扇区 0 块第 9~12 字节） */
   compCode?: number;
@@ -140,9 +140,9 @@ export interface IcCardInfo {
 export interface CardWriteRequest {
   /** 逻辑卡号；写入时会同步清空 12/1、13/1 块（与 CS 一致） */
   cardNo?: string;
-  /** 卡类编号，0~255 */
+  /** 帐户类别编号，0~255 */
   cardTypeNo?: number;
-  /** 卡密码，4 位数字 */
+  /** 帐户密码，4 位数字 */
   password?: string;
   /** 公司代码 */
   compCode?: number;

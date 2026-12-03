@@ -203,10 +203,10 @@ export default function CashierReportPage() {
 
       <Card
         size="small"
-        title="押金与卡费（按卡类）"
-        extra={<Typography.Text type="secondary">应收取卡类参数，实收取本期间的开卡收费流水</Typography.Text>}
+        title="押金与卡费（按帐户类别）"
+        extra={<Typography.Text type="secondary">应收取帐户类别参数，实收取本期间的开卡收费流水</Typography.Text>}
       >
-        <ReportTable result={data?.foregift ?? null} loading={loading} pageSize={0} emptyText="没有卡类收费参数" />
+        <ReportTable result={data?.foregift ?? null} loading={loading} pageSize={0} emptyText="没有帐户类别收费参数" />
       </Card>
 
       <Drawer

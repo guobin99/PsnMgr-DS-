@@ -3,7 +3,7 @@
 /* ---------------- 公共 ---------------- */
 
 /**
- * 资金业务上下文：一个账户的人员、卡、卡类限额与四类余额。
+ * 资金业务上下文：一个账户的人员、卡、帐户类别限额与四类余额。
  * 后端 FundBiz.Context 一次读取，六个页面共用。
  */
 export interface CardFundContext {
@@ -17,9 +17,9 @@ export interface CardFundContext {
   cardNo?: string | null;
   typeNo?: string | null;
   typeName?: string | null;
-  /** 只使用补贴的卡类：1 时补贴余额被本次发放覆盖，不再累加 */
+  /** 只使用补贴的帐户类别：1 时补贴余额被本次发放覆盖，不再累加 */
   isOnlySubsidy?: number | null;
-  /** 卡类保底余额，取款按「主账户 - 保底」计算可取款额 */
+  /** 帐户类别保底余额，取款按「主账户 - 保底」计算可取款额 */
   minBalance?: number | null;
   validity?: number | null;
   validDate?: string | null;
@@ -28,7 +28,7 @@ export interface CardFundContext {
   smallBalance?: number | null;
   subsidyFund?: number | null;
   icBalance?: number | null;
-  /** 1 表示已设置卡密码 */
+  /** 1 表示已设置帐户密码 */
   pwdConfigured: number;
   /** 小账户上限，来自账户信息设置（全局单记录） */
   smallAccountMax?: number | null;
@@ -135,12 +135,12 @@ export interface CardRechargeResult {
 
 export interface CardWithdrawLimits {
   maxAmount: number;
-  /** 主账户余额减卡类保底余额 */
+  /** 主账户余额减帐户类别保底余额 */
   withdrawable: number;
   minBalance: number;
   /** 1 才允许「取全部」，来自 CS 参数 IsShowTakeAll 或 BS 配置 */
   showTakeAll: number;
-  /** 取款是否按卡类规则清空补贴 */
+  /** 取款是否按帐户类别规则清空补贴 */
   subsidyWillClear: boolean;
   pwdConfigured: boolean;
   lockUntil?: string | null;
@@ -241,7 +241,7 @@ export interface CardTransferResult {
 
 /* ---------------- 补贴发放 ---------------- */
 
-/** 发放范围：至少选择部门、卡类、人员之一 */
+/** 发放范围：至少选择部门、帐户类别、人员之一 */
 export interface CardSubsidyScope {
   DeptIds?: number[];
   TypeNos?: string[];

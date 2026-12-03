@@ -403,7 +403,7 @@ export function FundAccountPanel({ context }: { context: CardFundContext }) {
           <strong>{context.validDate ? context.validDate.slice(0, 10) : '长期'}</strong>
         </div>
         <div>
-          <span>卡密码</span>
+          <span>帐户密码</span>
           <strong>{context.pwdConfigured === 1 ? '已设置' : '未设置'}</strong>
         </div>
       </div>

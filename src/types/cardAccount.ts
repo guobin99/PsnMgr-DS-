@@ -2,7 +2,7 @@
 
 /* ---------------- 账户信息设置 ---------------- */
 
-/** 账户信息为全局单记录参数（ST_CardInfo 全表仅一条），不按卡类分行 */
+/** 账户信息为全局单记录参数（ST_CardInfo 全表仅一条），不按帐户类别分行 */
 export interface CardAccountInfoRow {
   cardType: string;
   foregift?: number | null;
@@ -199,6 +199,26 @@ export interface CardAccountOpenResult {
   supplyId?: number | null;
   duplicate?: boolean;
   warning?: string | null;
+}
+
+/** 开卡请求：为已开户的虚拟账户绑定卡号，不动余额与流水 */
+export interface CardIssuePayload {
+  CardNo: string;
+  CardSn?: string;
+  /** 可选：开卡时同步设置/修改帐户密码 */
+  Password?: string;
+  ConfirmBlacklist: boolean;
+  Remark?: string;
+  RequestNo?: string;
+}
+
+export interface CardIssueResult {
+  personId: number;
+  cardNo?: string | null;
+  cardSn?: string | null;
+  typeNo?: string | null;
+  cardBalance?: number | null;
+  logId?: number | null;
 }
 
 export interface CardAccountUpdatePayload {

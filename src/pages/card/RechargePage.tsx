@@ -174,7 +174,7 @@ export default function RechargePage() {
         opTime: result.opTime,
         extra: [
           ['转入小账户', `¥${toMoneyText(result.smallTransfer)}`],
-          ['补贴处理', result.subsidyCleared ? '已按卡类规则清空' : '未清空'],
+          ['补贴处理', result.subsidyCleared ? '已按帐户类别规则清空' : '未清空'],
         ],
       });
       if (result.duplicate) message.warning('重复提交，已返回首次充值结果');

@@ -29,7 +29,7 @@ interface TransferFormValues {
 
 /**
  * 小金额转账：把主账户的一部分划入卡内小账户，仅 IC 卡可用。
- * 转账不扣卡类保底余额，也不更新 ST_Card.Card_SmallBalance（与 CS 一致，避免与终端回传双计）。
+ * 转账不扣帐户类别保底余额，也不更新 ST_Card.Card_SmallBalance（与 CS 一致，避免与终端回传双计）。
  */
 export default function TransferPage() {
   const { message } = App.useApp();
@@ -158,7 +158,7 @@ export default function TransferPage() {
         opTime: result.opTime,
         extra: [
           ['转账后小账户（库内）', `¥${toMoneyText(result.smallBalanceAfter)}`],
-          ['补贴处理', result.subsidyCleared ? '已按卡类规则清空' : '未清空'],
+          ['补贴处理', result.subsidyCleared ? '已按帐户类别规则清空' : '未清空'],
         ],
       });
       if (result.duplicate) message.warning('重复提交，已返回首次转账结果');
@@ -294,11 +294,11 @@ export default function TransferPage() {
 
                 <Form.Item
                   name="Password"
-                  label="卡密码"
-                  rules={[{ required: true, message: '请输入卡密码' }]}
+                  label="帐户密码"
+                  rules={[{ required: true, message: '请输入帐户密码' }]}
                   extra="密码仅用于校验，不落库、不写日志"
                 >
-                  <Input.Password size="large" maxLength={20} autoComplete="new-password" placeholder="输入卡密码" />
+                  <Input.Password size="large" maxLength={20} autoComplete="new-password" placeholder="输入帐户密码" />
                 </Form.Item>
 
                 <Form.Item name="CardWritten" valuePropName="checked" className="fund-write-check">

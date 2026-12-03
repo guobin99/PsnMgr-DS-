@@ -158,7 +158,7 @@ function renderUseRepast(value?: string | null) {
   );
 }
 
-/** 账户类别设置：维护 ST_CardType（卡类）的有效期、消费限额、补贴规则与适用范围 */
+/** 账户类别设置：维护 ST_CardType（帐户类别）的有效期、消费限额、补贴规则与适用范围 */
 export default function AccountTypePage() {
   const { message, modal } = App.useApp();
   const { has } = usePermission();

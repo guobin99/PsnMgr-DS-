@@ -252,7 +252,7 @@ export default function CardChangePage() {
     const canWriteName = readerConfig.writePersonName && personName.length > 0 && Array.from(personName).length <= 4;
     // 换卡时主账户余额结转、小账户按 CS 口径清零
     const carriedBalance = Number(context?.balance ?? 0);
-    // 原卡密码/授权码由后端在保存时校验，前端无法预校验（校验失败会累加失败次数甚至锁卡），
+    // 原帐户密码/授权码由后端在保存时校验，前端无法预校验（校验失败会累加失败次数甚至锁卡），
     // 只能在这里提醒：两项都没填时，卡设了密码就一定过不了，而那时新卡已经写好了
     const noCredential =
       !String(values.Password ?? '').trim() && !String(values.AuthCode ?? '').trim();
@@ -305,14 +305,14 @@ export default function CardChangePage() {
       content: (
         <ul style={{ paddingLeft: 18, lineHeight: 1.9, margin: 0 }}>
           <li>新卡号：{newCardNo}</li>
-          <li>卡类：{context?.typeNo || '-'}</li>
+          <li>帐户类别：{context?.typeNo || '-'}</li>
           <li>主账户：¥{money(carriedBalance)}</li>
           <li>小账户：¥0.00（换卡按 CS 口径清零）</li>
-          {cardPassword ? <li>卡密码：{cardPassword}</li> : <li>卡密码：不写入（未重置或不是 1~5 位数字）</li>}
+          {cardPassword ? <li>帐户密码：{cardPassword}</li> : <li>帐户密码：不写入（未重置或不是 1~5 位数字）</li>}
           {canWriteName ? <li>姓名：{personName}</li> : null}
           {noCredential ? (
             <li style={{ color: '#d46b08' }}>
-              原卡密码与授权码都没填：原卡设了密码时，提交换卡会被拒绝，而那时新卡已经写好。
+              原帐户密码与授权码都没填：原卡设了密码时，提交换卡会被拒绝，而那时新卡已经写好。
               建议先取消、补填后再提交（原卡无密码时可直接继续）
             </li>
           ) : null}
@@ -402,7 +402,7 @@ export default function CardChangePage() {
     { title: '部门', dataIndex: 'deptName', key: 'deptName', width: 160, render: (value: string | null) => value || '-' },
     { title: '卡号', dataIndex: 'cardNo', key: 'cardNo', width: 130, render: (value: string | null) => value || '-' },
     { title: '卡序列号', dataIndex: 'cardSn', key: 'cardSn', width: 120, render: (value: string | null) => value || '-' },
-    { title: '卡类', key: 'typeNo', width: 150, render: (_, record) => (record.typeNo ? `${record.typeNo} ${record.typeName ?? ''}` : '-') },
+    { title: '帐户类别', key: 'typeNo', width: 150, render: (_, record) => (record.typeNo ? `${record.typeNo} ${record.typeName ?? ''}` : '-') },
     { title: '状态', key: 'cardState', width: 90, render: (_, record) => cardStateTagOf(record) },
     { title: '主账户', dataIndex: 'balance', key: 'balance', width: 100, align: 'right', render: (value: number | null) => money(value) },
     { title: '小账户', dataIndex: 'smallBalance', key: 'smallBalance', width: 100, align: 'right', render: (value: number | null) => money(value) },
@@ -696,7 +696,7 @@ export default function CardChangePage() {
           <Descriptions size="small" bordered column={2} style={{ marginBottom: 12 }}>
             <Descriptions.Item label="旧卡号">{context.oldCardNo || '-'}</Descriptions.Item>
             <Descriptions.Item label="卡状态">{cardStateTag(context.cardState)}</Descriptions.Item>
-            <Descriptions.Item label="卡类">
+            <Descriptions.Item label="帐户类别">
               {context.typeNo ? `${context.typeNo} ${context.typeName ?? ''}` : '-'}
             </Descriptions.Item>
             <Descriptions.Item label="是否 IC 卡">{context.isIcCard ? <Tag color="blue">是</Tag> : <Tag>否</Tag>}</Descriptions.Item>
@@ -713,7 +713,7 @@ export default function CardChangePage() {
             showIcon
             style={{ marginBottom: 12 }}
             message="IC 卡换卡：先写新卡，写卡成功后才提交换卡"
-            description="点「确认换卡」后先把新卡号、卡类、结转余额写进新卡并回读校验，写卡成功才提交，旧卡这时才作废。写卡失败不会动旧卡，客户照常可以用旧卡。ID 卡无需写卡，直接提交。"
+            description="点「确认换卡」后先把新卡号、帐户类别、结转余额写进新卡并回读校验，写卡成功才提交，旧卡这时才作废。写卡失败不会动旧卡，客户照常可以用旧卡。ID 卡无需写卡，直接提交。"
           />
         ) : null}
 
@@ -791,7 +791,7 @@ export default function CardChangePage() {
             </Form.Item>
           </div>
 
-          <Form.Item name="ResetPassword" label="同时重置卡密码" valuePropName="checked">
+          <Form.Item name="ResetPassword" label="同时重置帐户密码" valuePropName="checked">
             <Switch checkedChildren="重置" unCheckedChildren="保持" />
           </Form.Item>
           <Form.Item
@@ -802,8 +802,8 @@ export default function CardChangePage() {
               getFieldValue('ResetPassword') ? (
                 <Form.Item
                   name="NewPassword"
-                  label="新卡密码"
-                  rules={[{ required: true, message: '请输入新卡密码' }, { max: 20, message: '不超过 20 位' }]}
+                  label="新帐户密码"
+                  rules={[{ required: true, message: '请输入新帐户密码' }, { max: 20, message: '不超过 20 位' }]}
                 >
                   <Input.Password maxLength={20} autoComplete="new-password" />
                 </Form.Item>
@@ -817,11 +817,11 @@ export default function CardChangePage() {
                 style={{ marginBottom: 12 }}
                 type="info"
                 showIcon
-                message="换卡需要校验旧卡密码或复核码"
+                message="换卡需要校验旧帐户密码或复核码"
                 description="补卡可免密；换卡按系统参数 Card.PwdVerify.Mode 校验。"
               />
               <div className="card-form-grid">
-                <Form.Item name="Password" label="旧卡密码">
+                <Form.Item name="Password" label="旧帐户密码">
                   <Input.Password maxLength={20} autoComplete="new-password" />
                 </Form.Item>
                 <Form.Item name="AuthCode" label="复核码">

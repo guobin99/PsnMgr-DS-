@@ -38,7 +38,7 @@ interface AccountInfoFormValues {
 /**
  * 账户信息设置：维护全局卡务参数（押金、卡费、初始密码、小账户上限、补贴截止、
  * 黑名单保留天数与卡片规格）。ST_CardInfo 全表仅一条记录，页面始终读写同一条，
- * 不设卡类列表；保存只影响后续开户，已开户卡的金额与密码不变。
+ * 不设帐户类别列表；保存只影响后续开户，已开户卡的金额与密码不变。
  */
 export default function AccountInfoPage() {
   const { message } = App.useApp();
@@ -287,7 +287,7 @@ export default function AccountInfoPage() {
                   type="info"
                   showIcon
                   message="账户信息只影响后续开户"
-                  description="修改押金、卡费、初始密码不会改变已开账户的金额与密码；全局参数对所有卡类生效，如已开账户需要调整金额，请走个人账户页面的资金业务。"
+                  description="修改押金、卡费、初始密码不会改变已开账户的金额与密码；全局参数对所有帐户类别生效，如已开账户需要调整金额，请走个人账户页面的资金业务。"
                 />
               </Form>
             </Card>

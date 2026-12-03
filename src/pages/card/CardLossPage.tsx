@@ -217,7 +217,7 @@ export default function CardLossPage() {
     { title: '姓名', dataIndex: 'personName', key: 'personName', width: 100 },
     { title: '部门', dataIndex: 'deptName', key: 'deptName', width: 160, render: (value: string | null) => value || '-' },
     { title: '卡号', dataIndex: 'cardNo', key: 'cardNo', width: 130, render: (value: string | null) => value || '-' },
-    { title: '卡类', key: 'typeNo', width: 150, render: (_, record) => (record.typeNo ? `${record.typeNo} ${record.typeName ?? ''}` : '-') },
+    { title: '帐户类别', key: 'typeNo', width: 150, render: (_, record) => (record.typeNo ? `${record.typeNo} ${record.typeName ?? ''}` : '-') },
     { title: '状态', key: 'cardState', width: 90, render: (_, record) => cardStateTagOf(record) },
     { title: '主账户', dataIndex: 'balance', key: 'balance', width: 100, align: 'right', render: (value: number | null) => money(value) },
     {
@@ -478,7 +478,7 @@ export default function CardLossPage() {
             <Switch checkedChildren="已报警" unCheckedChildren="未报警" />
           </Form.Item>
           <div className="card-form-grid">
-            <Form.Item name="Password" label="卡密码">
+            <Form.Item name="Password" label="帐户密码">
               <Input.Password maxLength={20} autoComplete="new-password" />
             </Form.Item>
             <Form.Item name="AuthCode" label="复核码">

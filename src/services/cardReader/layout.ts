@@ -2,7 +2,7 @@
  * 一卡通卡内数据结构（与 CS `uReadWriteCard.pas` 完全一致）。
  *
  * ┌──────────────┬───────────────────────────────────────────────────────────┐
- * │ 12 扇区 0 块 │ 0 卡类 │ 1~2 密码 │ 3~4 校验反 │ 5~8 卡号 │ 9~12 公司代码 │ 13~15 保留 │
+ * │ 12 扇区 0 块 │ 0 帐户类别 │ 1~2 密码 │ 3~4 校验反 │ 5~8 卡号 │ 9~12 公司代码 │ 13~15 保留 │
  * │ 12 扇区 1 块 │ 12、13 字节为订餐标记（5bit 日期 + 3bit 餐次），15 字节为校验反 │
  * │ 12 扇区 2 块 │ 主账户金额（金额块）                                      │
  * │ 13 扇区 *    │ 主账户的备份（0 块含姓名、1 块订餐备份、2 块金额备份）    │
@@ -317,7 +317,7 @@ export function buildIcCardInfo(input: {
   };
 }
 
-/** 卡类编号：0~255 的整数，非法值返回 undefined（不写入卡内） */
+/** 帐户类别编号：0~255 的整数，非法值返回 undefined（不写入卡内） */
 export function toCardTypeNo(value: number | string | null | undefined): number | undefined {
   const parsed = typeof value === 'number' ? value : Number(String(value ?? '').trim());
   if (!Number.isInteger(parsed) || parsed < 0 || parsed > 255) return undefined;
