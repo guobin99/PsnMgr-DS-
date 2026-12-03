@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { TabItem } from '@/types/navigation'
-import { DASHBOARD_PATH } from '@/config/menu'
+import { DASHBOARD_PATH, findNodeByPath, moduleKeyOfNode } from '@/config/menu'
+import { useModules } from '@/store/modules'
 
 export const DASHBOARD_TAB: TabItem = {
   key: 'dashboard',
@@ -25,6 +26,7 @@ const TabsContext = createContext<TabsContextValue | undefined>(undefined)
 
 export function TabsProvider({ children }: { children: ReactNode }) {
   const [tabs, setTabs] = useState<TabItem[]>([DASHBOARD_TAB])
+  const { enabled, isEnabled } = useModules()
 
   const openTab = useCallback((tab: Omit<TabItem, 'key'> & { key?: string }) => {
     setTabs((previous) => {
@@ -40,6 +42,18 @@ export function TabsProvider({ children }: { children: ReactNode }) {
       ]
     })
   }, [])
+
+  /** 模块停用后关闭相关页签；当前地址保留，由路由守卫展示“模块未启用” */
+  useEffect(() => {
+    setTabs((previous) => {
+      const next = previous.filter((tab) => {
+        if (tab.path === DASHBOARD_PATH) return true
+        const node = findNodeByPath(tab.path)
+        return !node || isEnabled(moduleKeyOfNode(node))
+      })
+      return next.length > 0 ? next : [DASHBOARD_TAB]
+    })
+  }, [enabled, isEnabled])
 
   const closeTab = useCallback((key: string, activePath: string) => {
     let fallback: string | null = null

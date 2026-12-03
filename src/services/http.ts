@@ -5,6 +5,9 @@ import { readString, STORAGE_KEYS } from '@/utils/storage'
 /** 会话失效的全局事件名；由会话上下文统一监听，保证只清理一次 */
 export const UNAUTHORIZED_EVENT = 'psnmgr:unauthorized'
 
+/** 模块被停用事件：接口返回 40303 时派发，由模块上下文刷新启用清单 */
+export const MODULE_DISABLED_EVENT = 'psnmgr:module-disabled'
+
 export type ApiErrorKind = 'auth' | 'forbidden' | 'network' | 'server'
 
 /** 归一化后的接口错误，页面只需读 message 与 kind */
@@ -79,6 +82,11 @@ instance.interceptors.response.use(
       throw new ApiError(serverMessage || '账号或密码错误，请重试', { kind: 'auth', status })
     }
     if (status === 403) {
+      // 模块停用属于配置态，不应提示成“无权限”；同时刷新模块清单让菜单立即收敛
+      if (String(body?.code) === '40303') {
+        window.dispatchEvent(new CustomEvent(MODULE_DISABLED_EVENT))
+        throw new ApiError(serverMessage || '模块未启用', { code: '40303', kind: 'forbidden', status })
+      }
       throw new ApiError(serverMessage || '无权限访问该资源', { kind: 'forbidden', status })
     }
     throw new ApiError(serverMessage || `服务返回异常（${status}）`, { kind: 'server', status })

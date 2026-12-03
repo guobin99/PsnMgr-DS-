@@ -1,4 +1,4 @@
-// 系统管理导航（3 个分组、16 个页面）
+// 系统管理导航（3 个分组、17 个页面）
 import { SettingOutlined } from '@ant-design/icons'
 import { defineDomain } from './builder'
 
@@ -28,6 +28,7 @@ export const systemDomain = defineDomain({
       leaves: [
         ['系统参数', '/system/param', 'system:param:view'],
         ['数据字典', '/system/dict', 'system:dict:view'],
+        ['模块启用', '/system/module', 'system:module:view'],
         ['接口与集成', '/system/integration', 'system:integration:view'],
         ['数据维护', '/system/maintain', 'system:maintain:view'],
         ['黑名单管理', '/system/blacklist', 'system:blacklist:view'],

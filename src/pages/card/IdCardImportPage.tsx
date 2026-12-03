@@ -34,6 +34,7 @@ import type {
   CardIdPreviewRow,
 } from '@/types/cardAccount';
 import { formatDateTime } from './shared';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
 
 /**
  * 导入授权 ID 卡：完全沿用 CS 的 uCardImpExp 文件规则。
@@ -381,6 +382,21 @@ export default function IdCardImportPage() {
                       style={{ width: 240 }}
                       placeholder="搜索卡号"
                       value={cardKeyword}
+                      suffix={
+                        <ReadCardButton
+                          variant="icon"
+                          size="small"
+                          type="text"
+                          withDiagnostics={false}
+                          text="读卡"
+                          title="用本机读卡器读取卡号后自动填入查询条件"
+                          onCardNoRead={(result) => {
+                            if (!result.cardNo) return;
+                            setPage(1);
+                            setCardKeyword(result.cardNo);
+                          }}
+                        />
+                      }
                       onChange={(event) => {
                         setPage(1);
                         setCardKeyword(event.target.value);

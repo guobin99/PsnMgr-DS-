@@ -40,6 +40,7 @@ import {
   directionText,
   money,
 } from './accountShared';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
 
 interface PwdFormValues {
   OldPassword?: string;
@@ -328,8 +329,24 @@ export default function PersonalAccountPage() {
             allowClear
             prefix={<SearchOutlined />}
             style={{ width: 240 }}
-            placeholder="搜索编号 / 姓名 / 卡号 / 证件号"
+            placeholder="编号/姓名/卡号/证件号"
+            title="支持人员编号、姓名、卡号、证件号"
             value={keyword}
+            suffix={
+              <ReadCardButton
+                variant="icon"
+                size="small"
+                type="text"
+                withDiagnostics={false}
+                text="读卡"
+                title="用本机读卡器读取卡号后自动填入查询条件"
+                onCardNoRead={(result) => {
+                  if (!result.cardNo) return;
+                  setPage(1);
+                  setKeyword(result.cardNo);
+                }}
+              />
+            }
             onChange={(event) => {
               setPage(1);
               setKeyword(event.target.value);

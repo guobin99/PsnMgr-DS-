@@ -53,6 +53,10 @@ export interface CardAccountTypeRow {
   lhMaxDayFund?: number | null;
   lhDiscount?: number | null;
   smallDiscount?: number | null;
+  /** 押金 / 卡费 / 小账户上限：来自 ST_CardInfo 全局单记录，每行都带同一份 */
+  foregift?: number | null;
+  charge?: number | null;
+  smallAccountMax?: number | null;
   isOnlySubsidy?: boolean | null;
   isDel?: boolean | null;
   useMoc?: string | null;

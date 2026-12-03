@@ -123,6 +123,48 @@ export function getOpenKeys(path: string): string[] {
     .map((node) => node.key)
 }
 
+/** 跨域页面的模块归属：模块专属报表跟随对应模块一起隐藏 */
+const moduleOfPath: Record<string, string> = {
+  '/report/consume': 'consume',
+  '/report/attendance': 'attendance',
+  '/report/access': 'access',
+  '/report/meal': 'meal',
+}
+
+/** 节点所属模块：路径覆盖优先（模块专属报表），否则取节点自身声明的模块 */
+export function moduleKeyOfNode(node: NavNode): string | undefined {
+  if (node.path && moduleOfPath[node.path]) return moduleOfPath[node.path]
+  return node.moduleKey
+}
+
+/** 按模块启用清单过滤；未声明模块的节点（工作台）始终保留 */
+export function filterMenuByModule(nodes: NavNode[], enabled: string[]): NavNode[] {
+  const enabledSet = new Set(enabled)
+  const result: NavNode[] = []
+  for (const node of nodes) {
+    const moduleKey = moduleKeyOfNode(node)
+    if (moduleKey && !enabledSet.has(moduleKey)) continue
+    if (node.children && node.children.length > 0) {
+      const children = filterMenuByModule(node.children, enabled)
+      if (children.length > 0) result.push({ ...node, children })
+    } else {
+      result.push(node)
+    }
+  }
+  return result
+}
+
+/** 模块影响的菜单数量，用于管理页展示影响范围 */
+export function countModuleLeaves(moduleKey: string): number {
+  return flattenLeaves().filter((node) => moduleKeyOfNode(node) === moduleKey).length
+}
+
+/** 模块显示名称，用于未启用提示 */
+export function getModuleLabel(moduleKey?: string): string | undefined {
+  if (!moduleKey) return undefined
+  return navTree.find((node) => node.key === moduleKey)?.label
+}
+
 /**
  * 菜单级权限过滤：叶子未命中权限即移除，分组与业务域在子节点全空时不渲染。
  * 侧边栏、顶栏业务域下拉与搜索索引共用这一份结果。

@@ -15,9 +15,10 @@ import {
 import dayjs from 'dayjs'
 import 'dayjs/locale/zh-cn'
 import { useNavigate } from 'react-router-dom'
-import { buildDomainEntries, filterMenuByPermission, navTree } from '@/config/menu'
+import { buildDomainEntries, filterMenuByModule, filterMenuByPermission, findNodeByPath, moduleKeyOfNode, navTree } from '@/config/menu'
 import { useAuth } from '@/store/auth'
 import { usePermission } from '@/hooks/usePermission'
+import { useModules } from '@/store/modules'
 
 dayjs.locale('zh-cn')
 
@@ -100,11 +101,19 @@ const PAD = { l: 34, r: 12, t: 14, b: 24 }
 export function DashboardPage() {
   const { user, permissions } = useAuth()
   const { can } = usePermission()
+  const { enabled, isEnabled } = useModules()
   const navigate = useNavigate()
 
+  /** 入口同时受模块开关与权限约束，避免点了才提示模块未启用 */
+  const available = (perm: string, path: string) => {
+    if (!can(perm)) return false
+    const node = findNodeByPath(path)
+    return isEnabled(node ? moduleKeyOfNode(node) : path.split('/')[1])
+  }
+
   const domains = useMemo(
-    () => buildDomainEntries(filterMenuByPermission(navTree, permissions)),
-    [permissions],
+    () => buildDomainEntries(filterMenuByPermission(filterMenuByModule(navTree, enabled), permissions)),
+    [enabled, permissions],
   )
 
   const greeting = (() => {
@@ -126,7 +135,7 @@ export function DashboardPage() {
     { key: 't3', text: '考勤异常待处理 6 条', time: '1 小时前', perm: 'attendance:adjust:view', path: '/attendance/adjust', color: '#7c5cff' },
     { key: 't4', text: '门禁异常通行待确认 4 条', time: '今天 09:12', perm: 'access:record:abnormal', path: '/access/record/abnormal', color: '#e5484d' },
     { key: 't5', text: '补贴发放待出纳授权 1 批', time: '今天 08:40', perm: 'card:subsidy:view', path: '/card/subsidy', color: '#12b3a6' },
-  ].filter((item) => can(item.perm))
+  ].filter((item) => available(item.perm, item.path))
 
   const quickActions = [
     { key: 'q1', label: '人员档案', perm: 'card:person:view', path: '/card/person', icon: <IdcardOutlined /> },
@@ -135,7 +144,7 @@ export function DashboardPage() {
     { key: 'q4', label: '门禁控制台', perm: 'access:console:view', path: '/access/console', icon: <SafetyCertificateOutlined /> },
     { key: 'q5', label: '订餐订单', perm: 'meal:order:view', path: '/meal/order', icon: <CoffeeOutlined /> },
     { key: 'q6', label: '系统日志', perm: 'system:log:system', path: '/system/log/system', icon: <ThunderboltOutlined /> },
-  ].filter((item) => can(item.perm))
+  ].filter((item) => available(item.perm, item.path))
 
   const statuses = [
     { key: 's1', name: 'CS 数据库（SQL Server）', value: '连接正常 · 12ms', color: '#16a34a' },
@@ -179,7 +188,7 @@ export function DashboardPage() {
       </section>
 
       <div className="dash-kpis">
-        {KPIS.map((kpi) => (
+        {KPIS.filter((kpi) => isEnabled(kpi.key === 'recharge' ? 'card' : kpi.key)).map((kpi) => (
           <div key={kpi.key} className="dash-kpi">
             <div className="dash-kpi__top">
               <span className="dash-kpi__label">{kpi.label}</span>

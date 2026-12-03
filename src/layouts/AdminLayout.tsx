@@ -7,14 +7,17 @@ import {
   dashboardNode,
   buildDomainEntries,
   buildMenuSearchIndex,
+  filterMenuByModule,
   filterMenuByPermission,
   findNodeByPath,
   getDomainOf,
   getMenuTrail,
   getOpenKeys,
+  moduleKeyOfNode,
   navTree,
 } from '@/config/menu'
 import { useAuth } from '@/store/auth'
+import { useModules } from '@/store/modules'
 import { useTabs } from '@/store/tabs'
 import { readString, STORAGE_KEYS, writeString } from '@/utils/storage'
 import { BrandLogo } from './components/BrandLogo'
@@ -32,6 +35,7 @@ const { Header, Content, Sider } = Layout
 export function AdminLayout() {
   const screens = Grid.useBreakpoint()
   const { user, permissions, logout } = useAuth()
+  const { enabled, isEnabled } = useModules()
   const { openTab, reset } = useTabs()
   const location = useLocation()
   const navigate = useNavigate()
@@ -46,7 +50,10 @@ export function AdminLayout() {
   const effectiveCollapsed = autoCollapsed || collapsed
   const siderWidth = effectiveCollapsed ? 64 : 240
 
-  const visibleTree = useMemo(() => filterMenuByPermission(navTree, permissions), [permissions])
+  const visibleTree = useMemo(
+    () => filterMenuByPermission(filterMenuByModule(navTree, enabled), permissions),
+    [enabled, permissions],
+  )
   const domainEntries = useMemo(() => buildDomainEntries(visibleTree), [visibleTree])
   const searchIndex = useMemo(() => buildMenuSearchIndex(visibleTree), [visibleTree])
 
@@ -74,7 +81,7 @@ export function AdminLayout() {
 
   // 路由变化时自动开页签，并清空侧边栏筛选关键词
   useEffect(() => {
-    if (leaf?.path) {
+    if (leaf?.path && isEnabled(moduleKeyOfNode(leaf))) {
       openTab({
         path: leaf.path,
         title: leaf.label,
@@ -85,7 +92,7 @@ export function AdminLayout() {
     setKeyword('')
     setManualOpenKeys([])
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, openTab])
+  }, [location.pathname, openTab, isEnabled])
 
   const toggleCollapsed = () => {
     const next = !collapsed

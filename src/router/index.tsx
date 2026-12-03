@@ -15,6 +15,7 @@ import {
 import { useAuth } from '@/store/auth'
 import { RequireAuth } from './RequireAuth'
 import { PermissionGate } from './PermissionGate'
+import { ModuleGate } from './ModuleGate'
 import { resolvePage } from './pageRegistry'
 
 const DashboardPage = lazy(() =>
@@ -42,11 +43,13 @@ const leafRoutes = flattenLeaves(navTree)
         key={leaf.path}
         path={leaf.path!.replace(/^\//, '')}
         element={
-          <PermissionGate permission={leaf.permission}>
-            <Suspense fallback={<PageLoading />}>
-              {RealPage ? <RealPage /> : <ModulePage />}
-            </Suspense>
-          </PermissionGate>
+          <ModuleGate moduleKey={leaf.moduleKey}>
+            <PermissionGate permission={leaf.permission}>
+              <Suspense fallback={<PageLoading />}>
+                {RealPage ? <RealPage /> : <ModulePage />}
+              </Suspense>
+            </PermissionGate>
+          </ModuleGate>
         }
       />
     )

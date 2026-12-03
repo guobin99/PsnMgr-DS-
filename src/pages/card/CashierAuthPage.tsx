@@ -20,6 +20,7 @@ import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { usePermission } from '@/hooks/usePermission';
 import { fetchCashierAuth, fetchCashierAuths, fetchCashierDevices, saveCashierAuth } from '@/services/system';
 import type { CashierAuth, Device } from '@/types/system';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
 
 interface CashierForm {
   isCashier: boolean;
@@ -298,6 +299,20 @@ export default function CardCashierAuthPage() {
             value={form.cardNo}
             placeholder="刷卡或输入卡号"
             onChange={(event) => setForm((prev) => ({ ...prev, cardNo: event.target.value.replace(/\D/g, '') }))}
+            suffix={
+              <ReadCardButton
+                variant="icon"
+                size="small"
+                type="text"
+                withDiagnostics={false}
+                text="读卡"
+                title="用本机读卡器读出纳卡号"
+                onCardNoRead={(result) => {
+                  if (!result.cardNo) return;
+                  setForm((prev) => ({ ...prev, cardNo: result.cardNo }));
+                }}
+              />
+            }
           />
         </div>
 

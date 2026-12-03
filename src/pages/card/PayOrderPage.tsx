@@ -37,6 +37,7 @@ import type {
 import { formatDateTime } from './shared';
 import { money } from './accountShared';
 import { PAY_STATE_OPTIONS, noteTypeTag, payStateTag } from './fundShared';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
 
 /** 查询跨度上限，与后端参数 Card.PayOrder.RangeDays 默认值一致 */
 const MAX_RANGE_DAYS = 31;
@@ -287,6 +288,21 @@ export default function PayOrderPage() {
             allowClear
             style={{ width: 140 }}
             placeholder="卡号"
+            suffix={
+              <ReadCardButton
+                variant="icon"
+                size="small"
+                type="text"
+                withDiagnostics={false}
+                text="读卡"
+                title="刷卡带入卡号"
+                onCardNoRead={(result) => {
+                  if (!result.cardNo) return;
+                  setPage(1);
+                  setCardNo(result.cardNo);
+                }}
+              />
+            }
             value={cardNo}
             onChange={(event) => {
               setPage(1);
@@ -307,8 +323,23 @@ export default function PayOrderPage() {
             allowClear
             prefix={<SearchOutlined />}
             style={{ width: 200 }}
-            placeholder="人员编号 / 姓名 / 卡号"
+            placeholder="人员编号/姓名/卡号"
             value={keyword}
+            suffix={
+              <ReadCardButton
+                variant="icon"
+                size="small"
+                type="text"
+                withDiagnostics={false}
+                text="读卡"
+                title="用本机读卡器读取卡号后自动填入查询条件"
+                onCardNoRead={(result) => {
+                  if (!result.cardNo) return;
+                  setPage(1);
+                  setKeyword(result.cardNo);
+                }}
+              />
+            }
             onChange={(event) => {
               setPage(1);
               setKeyword(event.target.value);

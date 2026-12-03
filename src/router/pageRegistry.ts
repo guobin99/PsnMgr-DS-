@@ -16,6 +16,7 @@ const registry: Record<string, ComponentType> = {
   // 系统配置
   '/system/param': lazy(() => import('@/pages/system/ParamPage')),
   '/system/dict': lazy(() => import('@/pages/system/DictPage')),
+  '/system/module': lazy(() => import('@/pages/system/ModuleSwitchPage')),
   '/system/integration': lazy(() => import('@/pages/system/IntegrationPage')),
   '/system/maintain': lazy(() => import('@/pages/system/MaintainPage')),
   '/system/blacklist': lazy(() => import('@/pages/system/BlacklistPage')),
@@ -50,6 +51,20 @@ const registry: Record<string, ComponentType> = {
   '/card/subsidy': lazy(() => import('@/pages/card/SubsidyPage')),
   '/card/cashier-auth': lazy(() => import('@/pages/card/CashierAuthPage')),
   '/card/pay-order': lazy(() => import('@/pages/card/PayOrderPage')),
+
+  // 卡务中心-结算与报表
+  '/card/report/cashier': lazy(() => import('@/pages/card/CashierReportPage')),
+  '/card/report/balance': lazy(() => import('@/pages/card/BalanceReportPage')),
+  '/card/report/card-state': lazy(() => import('@/pages/card/CardStateReportPage')),
+  '/card/report/fund-detail': lazy(() => import('@/pages/card/FundDetailReportPage')),
+  '/card/report/roster': lazy(() => import('@/pages/card/RosterReportPage')),
+
+  // 卡务中心-日志与维护
+  '/card/log': lazy(() => import('@/pages/card/CardLogPage')),
+  '/card/backup': lazy(() => import('@/pages/card/CardBackupPage')),
+  '/card/clean': lazy(() => import('@/pages/card/CardCleanPage')),
+  '/card/blacklist': lazy(() => import('@/pages/card/CardBlacklistPage')),
+  '/card/settlement': lazy(() => import('@/pages/card/CardSettlementPage')),
 }
 
 /** 查找路径对应的真实页面；未注册返回 null，由调用方回退占位组件 */

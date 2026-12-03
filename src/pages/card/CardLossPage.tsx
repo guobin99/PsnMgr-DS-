@@ -20,6 +20,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { usePermission } from '@/hooks/usePermission';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
 import { fetchCardDeptTree } from '@/services/card';
 import { fetchLossHistory, fetchLossList, lossCard, unlossCard } from '@/services/cardAccount';
 import type { CardCardRow, CardLogRow } from '@/types/cardAccount';
@@ -355,6 +356,19 @@ export default function CardLossPage() {
             onChange={(event) => {
               setPage(1);
               setKeyword(event.target.value);
+            }}
+          />
+          <ReadCardButton
+            size="middle"
+            text="读卡定位"
+            title="刷卡后自动按卡号过滤，避免手工输错卡号挂错人"
+            onCardRead={(card) => {
+              if (!card.cardNo) {
+                message.warning('这张卡卡内没有卡号，无法定位人员');
+                return;
+              }
+              setPage(1);
+              setKeyword(card.cardNo);
             }}
           />
           <Select

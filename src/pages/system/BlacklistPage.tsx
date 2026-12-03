@@ -23,6 +23,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { DownloadOutlined, ImportOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { usePermission } from '@/hooks/usePermission';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
 import type { BlacklistItem, CardLookup } from '@/types/systemConfig';
 import {
   addBlacklist,
@@ -146,8 +147,8 @@ export default function BlacklistPage() {
     addForm.resetFields();
   };
 
-  const doLookup = async () => {
-    const value = String(addForm.getFieldValue('Card_No') ?? '').trim();
+  const doLookup = async (inputCardNo?: string) => {
+    const value = String(inputCardNo ?? addForm.getFieldValue('Card_No') ?? '').trim();
     if (!value) {
       message.warning('请先输入卡号');
       return;
@@ -206,18 +207,21 @@ export default function BlacklistPage() {
       const result = await importBlacklist(items);
       if (result.errors.length > 0) {
         modal.info({
-          title: `成功 ${result.added} 条，跳过 ${result.skipped} 条`,
-          width: 520,
+          title: `新增 ${result.added} 条，重复 ${result.duplicate} 条，失败 ${result.failed} 条`,
+          width: 560,
           content: (
             <div style={{ maxHeight: 320, overflow: 'auto', lineHeight: 1.9 }}>
-              {result.errors.map((text) => (
-                <div key={text}>{text}</div>
+              <div style={{ color: '#5a6b82', marginBottom: 4 }}>批次号：{result.batchNo}</div>
+              {result.errors.map((item) => (
+                <div key={`${item.line}-${item.cardNo}`}>
+                  第 {item.line} 行 {item.cardNo || '（空卡号）'}：{item.message}
+                </div>
               ))}
             </div>
           ),
         });
       } else {
-        message.success(`成功加入 ${result.added} 条，跳过 ${result.skipped} 条`);
+        message.success(`新增 ${result.added} 条，重复 ${result.duplicate} 条，失败 ${result.failed} 条`);
       }
       setImportOpen(false);
       setImportText('');
@@ -386,6 +390,20 @@ export default function BlacklistPage() {
               style={{ width: 150 }}
               placeholder="卡号"
               value={cardNo}
+              suffix={
+                <ReadCardButton
+                  variant="icon"
+                  size="small"
+                  type="text"
+                  withDiagnostics={false}
+                  text="读卡"
+                  title="用本机读卡器读取卡号后自动填入查询条件"
+                  onCardNoRead={(result) => {
+                    if (!result.cardNo) return;
+                    setCardNo(result.cardNo);
+                  }}
+                />
+              }
               onChange={(event) => setCardNo(event.target.value)}
             />
             <Input
@@ -507,9 +525,23 @@ export default function BlacklistPage() {
               placeholder="输入卡号后可先查询人员信息"
               maxLength={12}
               addonAfter={
-                <Button type="link" size="small" loading={lookupLoading} onClick={doLookup} style={{ padding: 0 }}>
-                  查询
-                </Button>
+                <Space size={4}>
+                  <Button type="link" size="small" loading={lookupLoading} onClick={() => void doLookup()} style={{ padding: 0 }}>
+                    查询
+                  </Button>
+                  <ReadCardButton
+                    size="small"
+                    type="text"
+                    withDiagnostics={false}
+                    text="读卡"
+                    title="用本机读卡器读取卡号后自动填入并查询"
+                    onCardNoRead={(result) => {
+                      if (!result.cardNo) return;
+                      addForm.setFieldValue('Card_No', result.cardNo);
+                      void doLookup(result.cardNo);
+                    }}
+                  />
+                </Space>
               }
             />
           </Form.Item>

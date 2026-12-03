@@ -18,11 +18,15 @@ import {
   Table,
   Tabs,
   Tag,
+  Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { ReloadOutlined, SearchOutlined, SwapOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { usePermission } from '@/hooks/usePermission';
+import { useCardReader } from '@/hooks/useCardReader';
+import { reportCardWrite } from '@/services/cardReaderApi';
+import { toCardTypeNo } from '@/services/cardReader';
 import { fetchCardDeptTree } from '@/services/card';
 import {
   changeCard,
@@ -42,6 +46,7 @@ import {
   money,
   newRequestNo,
 } from './accountShared';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
 
 interface ChangeFormValues {
   NewCardNo: string;
@@ -62,6 +67,7 @@ interface ChangeFormValues {
 export default function CardChangePage() {
   const { message, modal } = App.useApp();
   const { has } = usePermission();
+  const { reader, config: readerConfig } = useCardReader();
 
   const [deptNodes, setDeptNodes] = useState<CardDeptNode[]>([]);
   const [deptLoading, setDeptLoading] = useState(false);
@@ -235,11 +241,27 @@ export default function CardChangePage() {
       });
       if (!confirmed) return;
     }
-    setSaving(true);
-    try {
+    const newCardNo = values.NewCardNo.trim();
+    // 只有 IC 卡需要写新卡：ID 卡没有扇区，读序列号即为卡号
+    const needWriteCard = context?.isIcCard === true && Boolean(newCardNo);
+
+    const pwdText = String(values.NewPassword ?? '').trim();
+    const cardPassword =
+      values.ResetPassword && /^\d{1,5}$/.test(pwdText) && Number(pwdText) <= 65535 ? pwdText.padStart(4, '0') : undefined;
+    const personName = String(context?.personName ?? '').trim();
+    const canWriteName = readerConfig.writePersonName && personName.length > 0 && Array.from(personName).length <= 4;
+    // 换卡时主账户余额结转、小账户按 CS 口径清零
+    const carriedBalance = Number(context?.balance ?? 0);
+    // 原卡密码/授权码由后端在保存时校验，前端无法预校验（校验失败会累加失败次数甚至锁卡），
+    // 只能在这里提醒：两项都没填时，卡设了密码就一定过不了，而那时新卡已经写好了
+    const noCredential =
+      !String(values.Password ?? '').trim() && !String(values.AuthCode ?? '').trim();
+
+    /** 落库。只在「写新卡成功」或「ID 卡无需写卡」之后调用，保证旧卡不会提前作废 */
+    const saveToDb = async (cardWritten: boolean) => {
       const result = await changeCard(target.personId, {
         OldCardNo: context?.oldCardNo ?? undefined,
-        NewCardNo: values.NewCardNo.trim(),
+        NewCardNo: newCardNo,
         NewCardSn: context?.isIcCard ? values.NewCardSn?.trim() || undefined : undefined,
         AlterFee: values.AlterFee ?? 0,
         ResetPassword: values.ResetPassword === true,
@@ -251,16 +273,127 @@ export default function CardChangePage() {
         RequestNo: newRequestNo(),
       });
       modal.success({
-        title: changeType === 'REPLACE' ? '补卡完成' : '换卡完成',
-        content: `旧卡号 ${result.oldCardNo || '-'} → 新卡号 ${result.newCardNo || '-'}，工本费 ¥${money(result.alterFee)}，换卡记录号 ${result.alterId}`,
+        title: `${changeType === 'REPLACE' ? '补卡' : '换卡'}完成${cardWritten ? '，新卡已写入' : ''}`,
+        content: `旧卡号 ${result.oldCardNo || '-'} → 新卡号 ${
+          result.newCardNo || '-'
+        }，工本费 ¥${money(result.alterFee)}，换卡记录号 ${result.alterId}${
+          cardWritten ? `；卡内余额 ¥${money(carriedBalance)}，已回读校验` : ''
+        }`,
       });
       setTarget(null);
       load();
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : '换卡失败');
-    } finally {
-      setSaving(false);
+    };
+
+    // ID 卡：没有可写的扇区，直接落库
+    if (!needWriteCard) {
+      setSaving(true);
+      try {
+        await saveToDb(false);
+      } catch (error) {
+        message.error(error instanceof Error ? error.message : '换卡失败');
+      } finally {
+        setSaving(false);
+      }
+      return;
     }
+
+    // IC 卡：先写新卡，写成功后才落库 —— 一旦落库，旧卡立即进黑名单、新卡号立即绑定，
+    // 此时若写新卡失败，客户手上两张卡都不能用（旧卡已废、新卡空白），业务会直接中断。
+    modal.confirm({
+      title: '请把新卡放到读卡器上',
+      width: 480,
+      content: (
+        <ul style={{ paddingLeft: 18, lineHeight: 1.9, margin: 0 }}>
+          <li>新卡号：{newCardNo}</li>
+          <li>卡类：{context?.typeNo || '-'}</li>
+          <li>主账户：¥{money(carriedBalance)}</li>
+          <li>小账户：¥0.00（换卡按 CS 口径清零）</li>
+          {cardPassword ? <li>卡密码：{cardPassword}</li> : <li>卡密码：不写入（未重置或不是 1~5 位数字）</li>}
+          {canWriteName ? <li>姓名：{personName}</li> : null}
+          {noCredential ? (
+            <li style={{ color: '#d46b08' }}>
+              原卡密码与授权码都没填：原卡设了密码时，提交换卡会被拒绝，而那时新卡已经写好。
+              建议先取消、补填后再提交（原卡无密码时可直接继续）
+            </li>
+          ) : null}
+          <li style={{ color: '#8c8c8c' }}>
+            写入约需 2 秒，写后自动回读校验；<b>写卡成功后才会提交换卡</b>，写卡失败不会动旧卡
+          </li>
+        </ul>
+      ),
+      okText: '写入新卡并提交',
+      cancelText: '取消',
+      onOk: async () => {
+        setSaving(true);
+        let cardWritten = false;
+        // 参数类问题（新卡号被占）要回表单改，不能留在写卡对话框里重试
+        let needFixForm = false;
+        try {
+          // 1. 写卡前复核新卡号：表单校验结果可能已过期
+          const check = await checkNewCardNo({
+            cardNo: newCardNo,
+            personId: target.personId,
+            oldCardNo: context?.oldCardNo ?? undefined,
+          });
+          if (!check.available) {
+            needFixForm = true;
+            throw new Error(`新卡号 ${newCardNo} 不可用：${check.reason ?? '已被占用'}。未写卡，也未换卡`);
+          }
+
+          // 2. 写新卡
+          if (!reader.isReady) await reader.requestDevice();
+          const written = await reader.writeCard(
+            {
+              cardNo: newCardNo,
+              cardTypeNo: toCardTypeNo(context?.typeNo),
+              password: cardPassword,
+              compCode: readerConfig.compCode || undefined,
+              mainBalance: carriedBalance,
+              smallBalance: 0,
+              personName: canWriteName ? personName : undefined,
+            },
+            { expectCardNo: newCardNo },
+          );
+          cardWritten = true;
+          reportCardWrite({
+            cardNo: newCardNo,
+            personId: target.personId,
+            uid: written.uid,
+            scene: 'CHANGE',
+            success: true,
+            steps: written.steps,
+            card: written.card,
+          }).catch(() => undefined);
+
+          // 3. 写卡成功才落库
+          await saveToDb(true);
+        } catch (error) {
+          const text = error instanceof Error ? error.message : '操作失败';
+          if (!cardWritten) {
+            message.error(`未写新卡，换卡也未提交，旧卡仍可正常使用：${text}`);
+            if (needFixForm) return;
+            throw error instanceof Error ? error : new Error(text);
+          }
+          // 新卡已写、换卡没存：新卡此时刷不出账户（库里还绑着旧卡号），必须说清楚
+          modal.error({
+            title: '新卡已写入，但换卡未保存',
+            width: 540,
+            content: (
+              <div style={{ lineHeight: 1.9 }}>
+                <Typography.Paragraph style={{ marginBottom: 8 }}>{text}</Typography.Paragraph>
+                <Typography.Paragraph type="secondary" style={{ marginBottom: 0, fontSize: 12 }}>
+                  新卡（{newCardNo}）已经写好、卡内是这位人员的数据，但系统里仍然绑着旧卡号 {context?.oldCardNo || '-'}。
+                  此时<b>旧卡照常可用，新卡暂时刷不出账户</b>，请先不要把新卡发给持卡人；
+                  排除上面这个原因后重新点「确认换卡」即可，新卡号保持不变、不需要换卡，同一张卡重复写入是安全的。
+                </Typography.Paragraph>
+              </div>
+            ),
+          });
+        } finally {
+          setSaving(false);
+        }
+      },
+    });
   };
 
   const columns: ColumnsType<CardCardRow> = [
@@ -476,6 +609,21 @@ export default function CardChangePage() {
                       style={{ width: 220 }}
                       placeholder="搜索人员或卡号"
                       value={recordKeyword}
+                      suffix={
+                        <ReadCardButton
+                          variant="icon"
+                          size="small"
+                          type="text"
+                          withDiagnostics={false}
+                          text="读卡"
+                          title="用本机读卡器读取卡号后自动填入查询条件"
+                          onCardNoRead={(result) => {
+                            if (!result.cardNo) return;
+                            setPage(1);
+                            setRecordKeyword(result.cardNo);
+                          }}
+                        />
+                      }
                       onChange={(event) => {
                         setPage(1);
                         setRecordKeyword(event.target.value);
@@ -559,6 +707,16 @@ export default function CardChangePage() {
           </Descriptions>
         ) : null}
 
+        {context?.isIcCard ? (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message="IC 卡换卡：先写新卡，写卡成功后才提交换卡"
+            description="点「确认换卡」后先把新卡号、卡类、结转余额写进新卡并回读校验，写卡成功才提交，旧卡这时才作废。写卡失败不会动旧卡，客户照常可以用旧卡。ID 卡无需写卡，直接提交。"
+          />
+        ) : null}
+
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item label="办理类型">
             <Radio.Group
@@ -583,6 +741,34 @@ export default function CardChangePage() {
             >
               <Input
                 maxLength={12}
+                placeholder={context?.isIcCard ? '最长 12 位' : 'ID 卡序列号，最长 12 位'}
+                addonAfter={
+                  <ReadCardButton
+                    size="small"
+                    type="text"
+                    withDiagnostics={false}
+                    text={context?.isIcCard ? '读卡' : '读序列号'}
+                    title={
+                      context?.isIcCard
+                        ? '用读卡器读取新 IC 卡卡号与序列号'
+                        : '用读卡器读取新 ID 卡序列号，序列号即卡号'
+                    }
+                    onCardNoRead={(result) => {
+                      if (!result.cardNo) {
+                        message.warning(
+                          context?.isIcCard
+                            ? '这张卡卡内没有卡号，请手工输入新卡号后再发卡'
+                            : '没有读到 ID 卡序列号，请重新贴卡或手工输入卡号',
+                        );
+                        return;
+                      }
+                      form.setFieldValue('NewCardNo', result.cardNo);
+                      // IC 卡：新卡序列号写入 ST_Person.Card_SN；ID 卡：卡号即序列号，Card_SN 留空
+                      form.setFieldValue('NewCardSn', context?.isIcCard ? result.serial : undefined);
+                      void verifyNewCardNo(result.cardNo);
+                    }}
+                  />
+                }
                 onBlur={(event) => {
                   void verifyNewCardNo(event.target.value);
                 }}
@@ -592,9 +778,13 @@ export default function CardChangePage() {
               name="NewCardSn"
               label="新卡序列号"
               rules={[{ max: 12, message: '不超过 12 位' }]}
-              extra={context?.isIcCard ? '仅 IC 卡需要录入，最长 12 位' : '账户信息登记的卡类型不是 IC 卡，不启用卡序列号'}
+              extra={
+                context?.isIcCard
+                  ? '仅 IC 卡需要录入，最长 12 位'
+                  : '账户信息登记的卡类型不是 IC 卡，不启用卡序列号（卡号已存序列号）'
+              }
             >
-              <Input maxLength={12} disabled={!context?.isIcCard} />
+              <Input maxLength={12} disabled={!context?.isIcCard} placeholder="仅 IC 卡可填" />
             </Form.Item>
             <Form.Item name="AlterFee" label="工本费" extra="只登记不退">
               <InputNumber min={0} max={99999999} precision={2} style={{ width: '100%' }} />

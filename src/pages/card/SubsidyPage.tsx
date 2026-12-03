@@ -56,6 +56,7 @@ import {
   batchStatusTag,
   toMoneyText,
 } from './fundShared';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
 
 interface IssueFormValues {
   SubsidyDate: Dayjs;
@@ -347,6 +348,26 @@ export default function SubsidyPage() {
       .catch(() => setPersonOptions([]));
   }, []);
 
+  /**
+   * 读卡查人：按卡号查在册人员；唯一命中直接返回 personId，
+   * 多条命中时把候选放进下拉让操作员自己选（避免同卡号多账户时误选）。
+   */
+  const scanPersonByCardNo = useCallback(async (cardNo: string): Promise<number | undefined> => {
+    try {
+      const result = await searchPersonal({ keyword: cardNo, personScope: 'active', page: 1, pageSize: 20 });
+      setPersonOptions(
+        result.items.map((item) => ({
+          value: item.personId,
+          name: item.personName ?? '',
+          label: `${item.personName ?? ''}（${item.personNo ?? '-'}）${item.cardNo ? ` · ${item.cardNo}` : ''}`,
+        })),
+      );
+      return result.items.length === 1 ? result.items[0].personId : undefined;
+    } catch {
+      return undefined;
+    }
+  }, []);
+
   const submitCollect = async () => {
     const values = await collectForm.validateFields();
     if (!values.PersonId) {
@@ -635,7 +656,28 @@ export default function SubsidyPage() {
                 </Form.Item>
               </Col>
               <Col span={12}>
-                <Form.Item name="PersonIds" label="指定人员" extra="与部门、卡类任一命中即可，至少选择一项">
+                <Form.Item
+                  name="PersonIds"
+                  label="指定人员"
+                  extra={
+                    <span>
+                      与部门、卡类任一命中即可，至少选择一项
+                      <ReadCardButton
+                        size="small"
+                        type="text"
+                        withDiagnostics={false}
+                        text="读卡查人"
+                        title="读卡后按卡号自动匹配人员"
+                        onCardNoRead={async (result) => {
+                          if (!result.cardNo) return;
+                          const pid = await scanPersonByCardNo(result.cardNo);
+                          if (pid) issueForm.setFieldValue('PersonIds', [pid]);
+                          else message.info(`卡号 ${result.cardNo} 未唯一匹配到人员，请在下方下拉中选择`);
+                        }}
+                      />
+                    </span>
+                  }
+                >
                   <Select
                     mode="multiple"
                     allowClear
@@ -943,7 +985,26 @@ export default function SubsidyPage() {
         destroyOnClose
       >
         <Form form={collectForm} layout="vertical" preserve={false}>
-          <Form.Item name="PersonId" label="领取人" rules={[{ required: true, message: '请选择领取人' }]}>
+          <Form.Item
+            name="PersonId"
+            label="领取人"
+            rules={[{ required: true, message: '请选择领取人' }]}
+            extra={
+              <ReadCardButton
+                size="small"
+                type="text"
+                withDiagnostics={false}
+                text="读卡查人"
+                title="读卡后按卡号自动匹配领取人"
+                onCardNoRead={async (result) => {
+                  if (!result.cardNo) return;
+                  const pid = await scanPersonByCardNo(result.cardNo);
+                  if (pid) collectForm.setFieldValue('PersonId', pid);
+                  else message.info(`卡号 ${result.cardNo} 未唯一匹配到人员，请用下拉选择`);
+                }}
+              />
+            }
+          >
             <Select
               allowClear
               showSearch

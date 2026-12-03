@@ -37,6 +37,7 @@ import {
 } from '@/services/card';
 import type { CardImportErrorRow, CardImportJob, CardImportPreview } from '@/types/card';
 import { formatDateTime, importStatusTag } from './shared';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
 
 const MODE_OPTIONS = [
   { value: 'CREATE', label: '新增（已存在则跳过）' },
@@ -449,7 +450,26 @@ export default function ImportPage() {
       <Card size="small" className="filter-card" title="导出人员数据">
         <Form form={exportForm} layout="inline" initialValues={{ mask: true }}>
           <Form.Item name="keyword" label="关键字">
-            <Input allowClear style={{ width: 220 }} placeholder="编号 / 姓名 / 卡号 / 手机" />
+            <Input
+              allowClear
+              style={{ width: 220 }}
+              placeholder="编号/姓名/卡号/手机"
+              title="支持人员编号、姓名、卡号、手机号"
+              suffix={
+                <ReadCardButton
+                  variant="icon"
+                  size="small"
+                  type="text"
+                  withDiagnostics={false}
+                  text="读卡"
+                  title="用本机读卡器读取卡号后自动填入导出条件"
+                  onCardNoRead={(result) => {
+                    if (!result.cardNo) return;
+                    exportForm.setFieldValue('keyword', result.cardNo);
+                  }}
+                />
+              }
+            />
           </Form.Item>
           <Form.Item name="mask" label="敏感字段脱敏" valuePropName="checked">
             <Switch />

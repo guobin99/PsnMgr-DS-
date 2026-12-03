@@ -17,11 +17,13 @@ import {
   Tabs,
   Tag,
   Tooltip,
+  Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { DownloadOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { usePermission } from '@/hooks/usePermission';
+import { useCardReader } from '@/hooks/useCardReader';
 import { fetchCardDeptTree } from '@/services/card';
 import {
   checkCardAvailable,
@@ -44,6 +46,9 @@ import type {
 } from '@/types/cardAccount';
 import { CardDeptSearchRow, CardDeptTreePanel, filterCardDeptNodes, formatDateTime } from './shared';
 import { cardStateTag, money, newRequestNo } from './accountShared';
+import { reportCardWrite } from '@/services/cardReaderApi';
+import { toCardTypeNo } from '@/services/cardReader';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
 
 interface OpenFormValues {
   TypeNo: string;
@@ -82,6 +87,7 @@ interface CloseFormValues {
 export default function AccountOpenPage() {
   const { message, modal } = App.useApp();
   const { has } = usePermission();
+  const { reader, config: readerConfig } = useCardReader();
 
   const [deptNodes, setDeptNodes] = useState<CardDeptNode[]>([]);
   const [deptLoading, setDeptLoading] = useState(false);
@@ -287,12 +293,24 @@ export default function AccountOpenPage() {
       message.error('卡号不可用，请先更换卡号');
       return;
     }
-    setOpenSaving(true);
-    try {
+
+    const target = openTarget;
+    const issuedCardNo = values.CardNo?.trim() || '';
+    // 只有 IC 卡且填了卡号才需要写卡：ID 卡没有扇区，虚拟账户没有物理卡
+    const needWriteCard = Boolean(issuedCardNo) && options?.isIcCard === true;
+
+    const pwdText = String(values.Password ?? '').trim();
+    const cardPassword =
+      /^\d{1,5}$/.test(pwdText) && Number(pwdText) <= 65535 ? pwdText.padStart(4, '0') : undefined;
+    const personName = String(target.personName ?? '').trim();
+    const canWriteName = readerConfig.writePersonName && personName.length > 0 && Array.from(personName).length <= 4;
+
+    /** 落库。只在「写卡成功」或「无需写卡」之后调用，保证库里不会出现卡内没有数据的账户 */
+    const saveToDb = async () => {
       await openAccount({
-        PersonId: openTarget.personId,
+        PersonId: target.personId,
         TypeNo: values.TypeNo,
-        CardNo: values.CardNo?.trim() || undefined,
+        CardNo: issuedCardNo || undefined,
         // 卡序列号只对 IC 卡启用；非 IC 卡即使表单残留数值也不提交
         CardSn: options?.isIcCard ? values.CardSn?.trim() || undefined : undefined,
         Password: values.Password?.trim() || undefined,
@@ -307,11 +325,144 @@ export default function AccountOpenPage() {
       message.success('开户完成');
       setOpenTarget(null);
       loadRows();
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : '开户失败');
-    } finally {
-      setOpenSaving(false);
+    };
+
+    // ID 卡 / 虚拟账户：没有可写的扇区，直接落库
+    if (!needWriteCard) {
+      setOpenSaving(true);
+      try {
+        await saveToDb();
+      } catch (error) {
+        message.error(error instanceof Error ? error.message : '开户失败');
+      } finally {
+        setOpenSaving(false);
+      }
+      return;
     }
+
+    // IC 卡：先写卡，写成功后才落库 —— 否则一旦写卡失败，库里会留下一个卡内是空白卡的账户，
+    // 后续所有刷卡业务都会对不上，只能靠人工补卡。
+    modal.confirm({
+      title: '请把新卡放到读卡器上',
+      width: 480,
+      content: (
+        <ul style={{ paddingLeft: 18, lineHeight: 1.9, margin: 0 }}>
+          <li>卡号：{issuedCardNo}</li>
+          <li>卡类：{values.TypeNo}</li>
+          <li>主账户：¥{money(values.MainFund ?? 0)}</li>
+          {Number(values.SmallFund) > 0 ? <li>小账户：¥{money(values.SmallFund ?? 0)}</li> : null}
+          {cardPassword ? <li>卡密码：{cardPassword}</li> : <li>卡密码：不写入（卡密码需为 1~5 位数字）</li>}
+          {canWriteName ? <li>姓名：{personName}</li> : null}
+          <li style={{ color: '#8c8c8c' }}>
+            写入约需 2 秒，写后自动回读校验；<b>写卡成功后才会建立账户</b>，写卡失败不会在系统里留下半开的账户
+          </li>
+        </ul>
+      ),
+      okText: '写入卡片并开户',
+      cancelText: '取消',
+      onOk: async () => {
+        setOpenSaving(true);
+        let cardWritten = false;
+        // 参数类问题（卡号被占、黑名单没勾、小账户超限）要回表单改，不能留在写卡对话框里重试
+        let needFixForm = false;
+        try {
+          // 1. 写卡前把「后端一定会在保存时拒绝」的情况先挡掉，否则卡写好了、账户存不进去
+          //    1.1 卡号可用性（表单里的校验结果可能已过期：别人刚占用了这个号）
+          const check = await checkCardAvailable(issuedCardNo, target.personId);
+          if (!check.available) {
+            needFixForm = true;
+            throw new Error(`卡号 ${issuedCardNo} 不可用：${check.reason ?? '已被占用'}。未写卡，也未开户`);
+          }
+          //    1.2 黑名单卡必须显式确认，否则后端 40911
+          if (check.blacklisted && values.ConfirmBlacklist !== true) {
+            needFixForm = true;
+            throw new Error(
+              `卡号 ${issuedCardNo} 在 ${check.blackDate ?? ''} 进入黑名单，请先勾选「确认该卡号在黑名单中仍要开户」。未写卡，也未开户`,
+            );
+          }
+          //    1.3 小账户上限（只在 IC 卡存在），超限后端会拒，卡内金额也就白写了
+          const smallFund = Number(values.SmallFund ?? 0);
+          if (smallFund > 0) {
+            const rawMax = cardTypes.find((item) => item.typeNo === values.TypeNo)?.smallAccountMax;
+            // 后端没下发这个字段时（老版本后端、或模型漏了属性）不要拦：
+            // 前端拿不到值不等于系统真的没配，硬拦会把本来能办的业务挡掉，交给后端在保存时判断
+            if (rawMax !== undefined && rawMax !== null) {
+              const smallMax = Number(rawMax);
+              if (smallMax <= 0) {
+                needFixForm = true;
+                throw new Error(
+                  '「账户信息设置」里的小账户上限为 0，系统不允许转入小账户。' +
+                    '请把小账户金额改为 0，或先到「卡务 → 账户信息设置」填写小账户上限后重试。未写卡，也未开户',
+                );
+              }
+              if (smallFund > smallMax) {
+                needFixForm = true;
+                throw new Error(`小账户金额 ¥${money(smallFund)} 超过上限 ¥${money(smallMax)}。未写卡，也未开户`);
+              }
+            }
+          }
+
+          // 2. 写卡
+          if (!reader.isReady) await reader.requestDevice();
+          const result = await reader.writeCard(
+            {
+              cardNo: issuedCardNo,
+              cardTypeNo: toCardTypeNo(values.TypeNo),
+              password: cardPassword,
+              compCode: readerConfig.compCode || undefined,
+              mainBalance: values.MainFund ?? 0,
+              smallBalance: Number(values.SmallFund) > 0 ? values.SmallFund : undefined,
+              personName: canWriteName ? personName : undefined,
+            },
+            { expectCardNo: issuedCardNo },
+          );
+          cardWritten = true;
+          reportCardWrite({
+            cardNo: issuedCardNo,
+            personId: target.personId,
+            uid: result.uid,
+            scene: 'ISSUE',
+            success: true,
+            steps: result.steps,
+            card: result.card,
+          }).catch(() => undefined);
+
+          // 3. 写卡成功才落库
+          await saveToDb();
+          modal.success({
+            title: '开户完成，卡片已写入',
+            content: `卡号 ${result.card?.cardNo ?? issuedCardNo}，卡内余额 ¥${money(
+              result.card?.mainBalance ?? 0,
+            )}，已回读校验；账户已建立。`,
+          });
+        } catch (error) {
+          const text = error instanceof Error ? error.message : '操作失败';
+          if (!cardWritten) {
+            // 卡没写成功：账户也没建，库里是干净的
+            message.error(`未写卡，账户也未建立：${text}`);
+            // 参数问题让对话框关掉、回表单改；设备/放卡类问题保持对话框，方便直接重试
+            if (needFixForm) return;
+            throw error instanceof Error ? error : new Error(text);
+          }
+          // 卡已写好、只是落库失败：这是最容易出事的中间态，必须说清楚
+          modal.error({
+            title: '卡片已写入，但账户未保存',
+            width: 520,
+            content: (
+              <div style={{ lineHeight: 1.9 }}>
+                <Typography.Paragraph style={{ marginBottom: 8 }}>{text}</Typography.Paragraph>
+                <Typography.Paragraph type="secondary" style={{ marginBottom: 0, fontSize: 12 }}>
+                  卡片已经写好（卡内卡号 {issuedCardNo}、余额 ¥{money(values.MainFund ?? 0)}），但系统里还没有建立账户。
+                  排除上面这个原因后重新点「开户」即可，卡号保持不变、不需要换卡；同一张卡重复写入是安全的。
+                </Typography.Paragraph>
+              </div>
+            ),
+          });
+        } finally {
+          setOpenSaving(false);
+        }
+      },
+    });
   };
 
   const openEditModal = async (record: CardAccountRow) => {
@@ -612,6 +763,21 @@ export default function AccountOpenPage() {
             style={{ width: 220 }}
             placeholder="搜索编号 / 姓名 / 卡号"
             value={keyword}
+            suffix={
+              <ReadCardButton
+                variant="icon"
+                size="small"
+                type="text"
+                withDiagnostics={false}
+                text="读卡"
+                title="用本机读卡器读取卡号后自动填入查询条件"
+                onCardNoRead={(result) => {
+                  if (!result.cardNo) return;
+                  setPage(1);
+                  setKeyword(result.cardNo);
+                }}
+              />
+            }
             onChange={(event) => {
               setPage(1);
               setKeyword(event.target.value);
@@ -777,6 +943,15 @@ export default function AccountOpenPage() {
         forceRender
         maskClosable={false}
       >
+        {options?.isIcCard ? (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message="IC 卡开户：先写卡，写卡成功后才保存账户"
+            description="点「确认开户」后先把卡号、卡类、金额写进卡片并回读校验，写卡成功才在系统里建立账户；写卡失败不会留下「库里有账户、卡里是空白卡」的半开状态。ID 卡与不填卡号的虚拟账户直接保存。"
+          />
+        ) : null}
         <Form form={openForm} layout="vertical">
           <div className="card-form-grid">
             <Form.Item name="TypeNo" label="卡类" rules={[{ required: true, message: '请选择卡类' }]}>
@@ -798,12 +973,44 @@ export default function AccountOpenPage() {
             <Form.Item
               name="CardNo"
               label="卡号"
-              extra={cardCheck || '留空表示不绑定卡片（虚拟账户）'}
+              extra={
+                cardCheck ||
+                (options?.isIcCard
+                  ? '留空表示不绑定卡片（虚拟账户）'
+                  : 'ID 卡：卡号即卡片序列号，点「读序列号」自动带入；留空表示不绑定卡片')
+              }
               validateStatus={cardCheck.startsWith('不可用') ? 'error' : undefined}
             >
               <Input
                 maxLength={12}
-                placeholder="最长 12 位"
+                placeholder={options?.isIcCard ? '最长 12 位' : 'ID 卡序列号，最长 12 位'}
+                addonAfter={
+                  <ReadCardButton
+                    size="small"
+                    type="text"
+                    withDiagnostics={false}
+                    text={options?.isIcCard ? '读卡' : '读序列号'}
+                    title={
+                      options?.isIcCard
+                        ? '用本机读卡器读取 IC 卡卡号与卡序列号'
+                        : '用本机读卡器读取 ID 卡序列号，序列号即卡号'
+                    }
+                    onCardNoRead={(result) => {
+                      if (!result.cardNo) {
+                        message.warning(
+                          options?.isIcCard
+                            ? '这是一张空白卡，卡内还没有卡号，可手工输入卡号后发卡'
+                            : '没有读到 ID 卡序列号，请重新贴卡或手工输入卡号',
+                        );
+                        return;
+                      }
+                      openForm.setFieldValue('CardNo', result.cardNo);
+                      // IC 卡：序列号写入 ST_Person.Card_SN；ID 卡：卡号本身就是序列号，Card_SN 留空
+                      openForm.setFieldValue('CardSn', options?.isIcCard ? result.serial : undefined);
+                      if (openTarget) void verifyCardNo(result.cardNo, openTarget.personId);
+                    }}
+                  />
+                }
                 onBlur={(event) => {
                   if (openTarget) void verifyCardNo(event.target.value, openTarget.personId);
                 }}
@@ -815,7 +1022,7 @@ export default function AccountOpenPage() {
               extra={
                 options?.isIcCard
                   ? '仅 IC 卡需要录入，最长 12 位，写入 ST_Person.Card_SN'
-                  : `账户信息登记的卡类型为「${options?.cardType || '未设置'}」，不是 IC 卡，不启用卡序列号`
+                  : `账户信息登记的卡类型为「${options?.cardType || '未设置'}」，不是 IC 卡，不启用卡序列号（卡号已存序列号）`
               }
             >
               <Input maxLength={12} disabled={!options?.isIcCard} placeholder="仅 IC 卡可填" />

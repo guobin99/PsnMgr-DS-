@@ -13,6 +13,7 @@ import {
 } from 'antd';
 import { KeyOutlined, ReloadOutlined, WalletOutlined } from '@ant-design/icons';
 import { usePermission } from '@/hooks/usePermission';
+import WriteCardButton from '@/components/CardReader/WriteCardButton';
 import {
   fetchWithdrawContext,
   fetchWithdrawRecord,
@@ -78,6 +79,8 @@ export default function WithdrawPage() {
   const subsidy = context?.subsidyFund ?? 0;
   const finalAmount = takeAll ? before : Number(amount) || 0;
   const afterBalance = before - finalAmount;
+  /** IC 卡判定与后端一致：卡类编号或账户信息的卡类型包含 IC */
+  const isIcCard = `${context?.typeNo ?? ''}${context?.infoCardType ?? ''}`.toUpperCase().includes('IC');
   const showTakeAllButton = (limits?.showTakeAll ?? 0) === 1;
 
   useEffect(() => {
@@ -117,13 +120,13 @@ export default function WithdrawPage() {
     [form, message],
   );
 
-  const handleReadCard = () => {
-    const value = cardNo.trim();
-    if (!value && !personId) {
+  const handleReadCard = (value?: string) => {
+    const text = (value ?? cardNo).trim();
+    if (!text && !personId) {
       message.warning('请输入卡号或从左侧选择人员');
       return;
     }
-    loadContext(value ? { cardNo: value } : { personId });
+    loadContext(text ? { cardNo: text } : { personId });
   };
 
   const handleReset = () => {
@@ -234,13 +237,19 @@ export default function WithdrawPage() {
     <div className="system-page fund-page">
       <aside>
         <FundPersonAside
-          cardNo={cardNo}
-          onCardNoChange={setCardNo}
           onReadCard={handleReadCard}
           loading={loading}
           activePersonId={personId}
           onSelectPerson={(id) => loadContext({ personId: id })}
           hint="取款必须校验卡密码，密码只用于比较，不落库、不写日志"
+          onScanCard={(card) => {
+            if (!card.cardNo) {
+              message.warning('这是一张空白卡，卡内还没有卡号');
+              return;
+            }
+            setCardNo(card.cardNo);
+            loadContext({ cardNo: card.cardNo });
+          }}
         />
       </aside>
 
@@ -251,7 +260,7 @@ export default function WithdrawPage() {
             <small>核验卡密码后，从主账户支取现金</small>
           </div>
           <div className="fund-page-actions">
-            <Button icon={<ReloadOutlined />} onClick={handleReadCard} loading={loading}>
+            <Button icon={<ReloadOutlined />} onClick={() => handleReadCard()} loading={loading}>
               重新读取
             </Button>
             <Button onClick={handleReset} disabled={!detail}>
@@ -360,6 +369,23 @@ export default function WithdrawPage() {
                 <Button icon={<KeyOutlined />} loading={verifying} onClick={handleVerifyPassword} block>
                   校验卡密码
                 </Button>
+
+                {context && isIcCard ? (
+                  <div style={{ marginTop: 8 }}>
+                    <WriteCardButton
+                      block
+                      size="small"
+                      scene="WITHDRAW"
+                      personId={context.personId}
+                      expectCardNo={context.cardNo ?? undefined}
+                      text={`写入卡内余额 ¥${toMoneyText(afterBalance)}`}
+                      tooltip="取款后卡内主账户余额同步下调，写的仍是 12/2 与 13/2"
+                      disabled={Boolean(blockedReason) || !(finalAmount > 0) || submitting}
+                      payload={() => ({ mainBalance: afterBalance })}
+                      onWritten={() => message.success('卡内余额已更新，可以提交取款')}
+                    />
+                  </div>
+                ) : null}
 
                 <Collapse
                   ghost

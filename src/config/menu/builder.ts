@@ -37,6 +37,7 @@ export function defineDomain(input: DomainInput): NavNode {
     label: domainLabel,
     icon: input.icon,
     permission: input.permission,
+    moduleKey: input.key,
     description: input.description,
     children: input.groups.map((group) => ({
       key: `${input.key}-group-${group.key}`,
@@ -46,6 +47,7 @@ export function defineDomain(input: DomainInput): NavNode {
         label,
         path,
         permission,
+        moduleKey: input.key,
         description: `${group.title} · ${label}：承载${label}的台账查询、明细核对与维护操作。`,
       })),
     })),

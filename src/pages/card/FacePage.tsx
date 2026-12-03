@@ -19,6 +19,7 @@ import {
   Upload,
 } from 'antd';
 import {
+  CameraOutlined,
   CheckOutlined,
   CloseOutlined,
   DeleteOutlined,
@@ -39,6 +40,8 @@ import {
 } from '@/services/card';
 import type { CardDeptNode, CardFaceRow, CardFaceStat } from '@/types/card';
 import { FaceThumb, faceStatusTag, formatDateTime, invalidateFaceCache } from './shared';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
+import FaceCaptureModal from '@/components/FaceCaptureModal';
 
 function buildDeptOptions(nodes: CardDeptNode[]) {
   const map = new Map<
@@ -82,7 +85,7 @@ function matchDeptOption(input: string, node: unknown) {
 
 const EMPTY_STAT: CardFaceStat = { total: 0, withPhoto: 0, pending: 0, approved: 0, rejected: 0, noPhoto: 0 };
 
-/** 人脸照片库：按人展示照片，支持上传替换、删除、审核与 ZIP 批量导入 */
+/** 人脸照片库：按人展示照片，支持摄像头采集、上传替换、删除、审核与 ZIP 批量导入 */
 export default function FacePage() {
   const { message } = App.useApp();
   const { has } = usePermission();
@@ -102,6 +105,7 @@ export default function FacePage() {
   const [pageSize, setPageSize] = useState(24);
 
   const [photoTarget, setPhotoTarget] = useState<CardFaceRow | null>(null);
+  const [captureTarget, setCaptureTarget] = useState<CardFaceRow | null>(null);
   const [uploading, setUploading] = useState(false);
   const [rejectTarget, setRejectTarget] = useState<CardFaceRow | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -162,11 +166,10 @@ export default function FacePage() {
     loadStat();
   };
 
-  const handleUpload = async (file: File) => {
-    if (!photoTarget) return false;
+  const submitFacePhoto = async (target: CardFaceRow, file: File): Promise<boolean> => {
     setUploading(true);
     try {
-      const result = await uploadCardFace(photoTarget.personId, file);
+      const result = await uploadCardFace(target.personId, file);
       const detail = `${result.sizeKb}KB，${result.width}×${result.height}`;
       if (result.approved === false) {
         message.warning(`照片已保存但自动驳回：${result.reason ?? '未通过自动审核'}（${detail}）`);
@@ -175,13 +178,26 @@ export default function FacePage() {
       }
       if (result.warning) message.info(result.warning);
       setPhotoTarget(null);
-      refreshAll(photoTarget.personId);
+      setCaptureTarget(null);
+      refreshAll(target.personId);
+      return true;
     } catch (error) {
       message.error(error instanceof Error ? error.message : '上传失败');
+      return false;
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleUpload = (file: File) => {
+    if (photoTarget) void submitFacePhoto(photoTarget, file);
+    // 阻止 antd Upload 自动上传，统一走 submitFacePhoto 复用照片库保存与审核流程。
     return false;
+  };
+
+  const handleCaptured = (file: File): Promise<boolean> => {
+    if (!captureTarget) return Promise.resolve(false);
+    return submitFacePhoto(captureTarget, file);
   };
 
   const handleDelete = async (record: CardFaceRow) => {
@@ -280,6 +296,21 @@ export default function FacePage() {
             style={{ width: 220 }}
             placeholder="搜索编号 / 姓名 / 卡号"
             value={keyword}
+            suffix={
+              <ReadCardButton
+                variant="icon"
+                size="small"
+                type="text"
+                withDiagnostics={false}
+                text="读卡"
+                title="用本机读卡器读取卡号后自动填入查询条件"
+                onCardNoRead={(result) => {
+                  if (!result.cardNo) return;
+                  setPage(1);
+                  setKeyword(result.cardNo);
+                }}
+              />
+            }
             onChange={(event) => {
               setPage(1);
               setKeyword(event.target.value);
@@ -387,8 +418,29 @@ export default function FacePage() {
                 </div>
                 <Space size="small" wrap className="card-face-actions">
                   {has('card:face:upload') && (
-                    <Button type="link" size="small" onClick={() => setPhotoTarget(item)}>
+                    <Button
+                      type="link"
+                      size="small"
+                      onClick={() => {
+                        setCaptureTarget(null);
+                        setPhotoTarget(item);
+                      }}
+                    >
                       {item.hasPhoto ? '替换' : '上传'}
+                    </Button>
+                  )}
+                  {has('card:face:upload') && (
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={<CameraOutlined />}
+                      disabled={uploading}
+                      onClick={() => {
+                        setPhotoTarget(null);
+                        setCaptureTarget(item);
+                      }}
+                    >
+                      采集
                     </Button>
                   )}
                   {has('card:face:review') && item.hasPhoto > 0 && (
@@ -435,7 +487,10 @@ export default function FacePage() {
       <Modal
         title={photoTarget ? `${photoTarget.personName ?? ''} 的照片` : '照片维护'}
         open={Boolean(photoTarget)}
-        onCancel={() => setPhotoTarget(null)}
+        onCancel={() => {
+          setCaptureTarget(null);
+          setPhotoTarget(null);
+        }}
         footer={null}
         width={460}
         destroyOnClose
@@ -449,40 +504,63 @@ export default function FacePage() {
               thumb={!has('card:face:export')}
             />
             <p className="card-muted">
-              支持 JPG、PNG，单张不超过 5MB；系统按移动端人脸采集同一规则压缩至 80K 以下，并自动完成人脸与姿态审核。通过后直接置为已通过，未通过自动驳回并写入原因。
+              支持 JPG、PNG，单张不超过 5MB；系统按移动端人脸采集同一规则压缩至 80K 以下，并自动完成人脸与姿态审核。通过后直接置为已通过，未通过则照片仍保存、自动驳回并写入原因。摄像头采集同样走该保存与审核流程。
             </p>
             {photoTarget.faceStatus === 3 && photoTarget.reviewReason ? (
               <p className="card-muted" style={{ color: '#a32d2d' }}>
                 驳回原因：{photoTarget.reviewReason}（重新上传后该原因会清除）
               </p>
             ) : null}
-            <Upload
-              accept="image/jpeg,image/png"
-              showUploadList={false}
-              beforeUpload={(file) => handleUpload(file as File)}
-              disabled={uploading}
-            >
-              <Button type="primary" icon={<UploadOutlined />} loading={uploading}>
-                选择照片上传
-              </Button>
-            </Upload>
-            {photoTarget.hasPhoto > 0 && has('card:face:delete') ? (
-              <Popconfirm
-                title="确认清空该人员照片？"
-                onConfirm={async () => {
-                  await handleDelete(photoTarget);
+            <Space wrap>
+              <Upload
+                accept="image/jpeg,image/png"
+                showUploadList={false}
+                beforeUpload={(file) => handleUpload(file as File)}
+                disabled={uploading}
+              >
+                <Button type="primary" icon={<UploadOutlined />} loading={uploading}>
+                  选择照片上传
+                </Button>
+              </Upload>
+              <Button
+                icon={<CameraOutlined />}
+                disabled={uploading}
+                onClick={() => {
+                  if (!photoTarget) return;
+                  const target = photoTarget;
                   setPhotoTarget(null);
+                  setCaptureTarget(target);
                 }}
               >
-                <Button danger icon={<DeleteOutlined />} style={{ marginLeft: 8 }}>
-                  清空照片
-                </Button>
-              </Popconfirm>
-            ) : null}
+                摄像头采集
+              </Button>
+              {photoTarget.hasPhoto > 0 && has('card:face:delete') ? (
+                <Popconfirm
+                  title="确认清空该人员照片？"
+                  onConfirm={async () => {
+                    await handleDelete(photoTarget);
+                    setPhotoTarget(null);
+                  }}
+                >
+                  <Button danger icon={<DeleteOutlined />}>
+                    清空照片
+                  </Button>
+                </Popconfirm>
+              ) : null}
+            </Space>
             <p className="card-muted">历史备份保留最近 3 份，特征生成与下发由 5501 服务负责。</p>
           </div>
         ) : null}
       </Modal>
+
+      <FaceCaptureModal
+        open={Boolean(captureTarget)}
+        personName={captureTarget?.personName}
+        personNo={captureTarget?.personNo}
+        uploading={uploading}
+        onCancel={() => setCaptureTarget(null)}
+        onCapture={handleCaptured}
+      />
 
       <Modal
         title="驳回原因"

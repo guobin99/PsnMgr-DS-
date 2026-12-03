@@ -93,6 +93,8 @@ export default function MaintainPage() {
   const [csExited, setCsExited] = useState(false);
   const [ackIrreversible, setAckIrreversible] = useState(false);
   const [cleanupRunning, setCleanupRunning] = useState(false);
+  /** 结算确认短语：后端要求与系统参数 Settle.ConfirmText 完全一致 */
+  const [settlePhrase, setSettlePhrase] = useState('');
 
   /* 上传下载 */
   const [tasks, setTasks] = useState<SyncTask[]>([]);
@@ -573,16 +575,29 @@ export default function MaintainPage() {
                               onClick={() =>
                                 modal.confirm({
                                   title: '创建结算任务',
-                                  content: '结算计算口径复用 CS uFinancialSettle，任务创建后需在 CS 结算程序执行。',
+                                  content: (
+                                    <div style={{ lineHeight: 1.9 }}>
+                                      <div>结算计算口径复用 CS uFinancialSettle，任务创建后需在 CS 结算程序执行。</div>
+                                      <div>截止日期：{preview.cutoffDate}</div>
+                                      <Input
+                                        style={{ marginTop: 8 }}
+                                        placeholder="请输入确认短语：确认结算"
+                                        value={settlePhrase}
+                                        onChange={(event) => setSettlePhrase(event.target.value)}
+                                      />
+                                    </div>
+                                  ),
                                   okText: '创建',
                                   onOk: async () => {
                                     try {
                                       const result = await runSettle({
                                         CutoffDate: preview.cutoffDate,
+                                        ConfirmText: settlePhrase.trim(),
                                         BackupDone: backupDone,
                                         CsExited: csExited,
                                       });
-                                      message.success('结算任务已创建');
+                                      message.success(`结算任务已创建（Run ${result.runId}）`);
+                                      setSettlePhrase('');
                                       openJob(result.jobId);
                                     } catch (error) {
                                       message.error(error instanceof Error ? error.message : '创建失败');

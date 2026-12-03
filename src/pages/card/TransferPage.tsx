@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Alert, App, Button, Checkbox, Collapse, Descriptions, Form, Input, InputNumber, Modal } from 'antd';
 import { ReloadOutlined, SwapOutlined } from '@ant-design/icons';
 import { usePermission } from '@/hooks/usePermission';
+import WriteCardButton from '@/components/CardReader/WriteCardButton';
 import { fetchTransferContext, fetchTransferRecord, fetchTransferRecords, submitTransfer } from '@/services/cardFund';
 import type { CardTransferContext, CardTransferResult } from '@/types/cardFund';
 import { cardStateText, money, newRequestNo as makeRequestNo } from './accountShared';
@@ -93,13 +94,13 @@ export default function TransferPage() {
     [form, message],
   );
 
-  const handleReadCard = () => {
-    const value = cardNo.trim();
-    if (!value && !personId) {
+  const handleReadCard = (value?: string) => {
+    const text = (value ?? cardNo).trim();
+    if (!text && !personId) {
       message.warning('请输入卡号或从左侧选择人员');
       return;
     }
-    loadContext(value ? { cardNo: value } : { personId });
+    loadContext(text ? { cardNo: text } : { personId });
   };
 
   const handleReset = () => {
@@ -179,13 +180,19 @@ export default function TransferPage() {
     <div className="system-page fund-page">
       <aside>
         <FundPersonAside
-          cardNo={cardNo}
-          onCardNoChange={setCardNo}
           onReadCard={handleReadCard}
           loading={loading}
           activePersonId={personId}
           onSelectPerson={(id) => loadContext({ personId: id })}
           hint="只有 IC 卡可以办理小账户转账"
+          onScanCard={(card) => {
+            if (!card.cardNo) {
+              message.warning('这是一张空白卡，卡内还没有卡号');
+              return;
+            }
+            setCardNo(card.cardNo);
+            loadContext({ cardNo: card.cardNo });
+          }}
         />
       </aside>
 
@@ -196,7 +203,7 @@ export default function TransferPage() {
             <small>将主账户资金转入 IC 卡小账户</small>
           </div>
           <div className="fund-page-actions">
-            <Button icon={<ReloadOutlined />} onClick={handleReadCard} loading={loading}>
+            <Button icon={<ReloadOutlined />} onClick={() => handleReadCard()} loading={loading}>
               重新读取
             </Button>
             <Button onClick={handleReset} disabled={!detail}>
@@ -297,6 +304,26 @@ export default function TransferPage() {
                 <Form.Item name="CardWritten" valuePropName="checked" className="fund-write-check">
                   <Checkbox>已通过读卡器写入卡内</Checkbox>
                 </Form.Item>
+
+                {context ? (
+                  <div style={{ marginBottom: 12 }}>
+                    <WriteCardButton
+                      block
+                      size="small"
+                      scene="TRANSFER"
+                      personId={context.personId}
+                      expectCardNo={context.cardNo ?? undefined}
+                      text={`写入卡内余额（主 ${toMoneyText(before - numericAmount)} / 小 ${toMoneyText(smallBefore + numericAmount)}）`}
+                      tooltip="转账后主账户减少、小账户增加，需同时写入 12/2、11/0 及其备份块"
+                      disabled={Boolean(blockedReason) || !(numericAmount > 0) || submitting}
+                      payload={() => ({
+                        mainBalance: before - numericAmount,
+                        smallBalance: smallBefore + numericAmount,
+                      })}
+                      onWritten={() => form.setFieldsValue({ CardWritten: true })}
+                    />
+                  </div>
+                ) : null}
 
                 <Collapse
                   ghost

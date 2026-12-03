@@ -8,8 +8,10 @@ import { searchPersonal } from '@/services/cardAccount';
 import type { CardPersonalRow } from '@/types/cardAccount';
 import type { CardFundContext, CardFundRecordDetail, CardFundRecordQuery, CardFundRecordRow } from '@/types/cardFund';
 import type { PagedResult } from '@/types/system';
+import type { IcCardInfo } from '@/services/cardReader';
 import { formatDateTime } from './shared';
 import { cardStateTagOf, money } from './accountShared';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
 
 /* ---------------- 金额 ---------------- */
 
@@ -188,29 +190,33 @@ export function batchItemStatusTag(status?: string | null) {
 /* ---------------- 人员检索侧栏 ---------------- */
 
 interface FundPersonAsideProps {
-  cardNo: string;
-  onCardNoChange: (value: string) => void;
-  onReadCard: () => void;
+  /** 按卡号读取账户；不传时由调用方自己回退到当前选中的卡片/人员 */
+  onReadCard: (cardNo?: string) => void;
   loading: boolean;
   activePersonId?: number;
   onSelectPerson: (personId: number) => void;
   /** 卡状态异常时的提示语，展示在侧栏底部 */
   hint?: ReactNode;
+  /** 读卡器（USB HID）读到卡片后的回调，带上卡内数据供页面比对 */
+  onScanCard?: (card: IcCardInfo) => void;
 }
 
 /**
  * 资金业务左侧人员检索。
- * 首行输入卡号直接读取账户（只需资金查看权限）；下方关键字检索人员档案，
- * 操作员没有 card:personal:view 时退回卡号读取，不影响办理。
+ *
+ * 这里只有一个输入框：卡号、人员编号、姓名共用。
+ * 以前是「卡号」框 + 「人员编号/姓名/卡号」框 + 两个读卡按钮，四个入口都能干同一件事，
+ * 操作员要记住"哪个框能刷卡"；现在统一成「一个输入框 + 读取 + 读卡器读卡」。
+ *
+ * 纯数字输入按卡号直接读账户（卡号一定是数字），其余输入走人员检索。
  */
 export function FundPersonAside({
-  cardNo,
-  onCardNoChange,
   onReadCard,
   loading,
   activePersonId,
   onSelectPerson,
   hint,
+  onScanCard,
 }: FundPersonAsideProps) {
   const [keyword, setKeyword] = useState('');
   const [personScope, setPersonScope] = useState<'active' | 'all'>('active');
@@ -247,6 +253,20 @@ export function FundPersonAside({
     return () => window.clearTimeout(timer);
   }, [search]);
 
+  /** 输入框回车 / 点「读取」：纯数字当卡号直接读账户，否则交给下方人员列表 */
+  const readOrSearch = () => {
+    const text = keyword.trim();
+    if (!text) return;
+    if (/^\d{3,}$/.test(text)) {
+      // 人员编号也是纯数字，所以读账户的同时把人员列表刷出来：
+      // 万一这串数字是编号而不是卡号，读账户失败后还能直接从列表点人，不用再敲一次
+      search();
+      onReadCard(text);
+      return;
+    }
+    search();
+  };
+
   const hasRows = rows.length > 0;
 
   return (
@@ -255,31 +275,40 @@ export function FundPersonAside({
       className="system-context-card fund-person-aside"
       title="读取账户"
       extra={
-        <Button size="small" type="text" icon={<ReloadOutlined />} onClick={() => (keyword.trim() ? search() : onReadCard())}>
+        <Button
+          size="small"
+          type="text"
+          icon={<ReloadOutlined />}
+          loading={loading}
+          onClick={() => (keyword.trim() ? search() : onReadCard())}
+        >
           刷新
         </Button>
       }
     >
-      <Space.Compact style={{ width: '100%', marginBottom: 8 }}>
-        <Input
-          allowClear
-          prefix={<CreditCardOutlined />}
-          placeholder="卡号"
-          value={cardNo}
-          onChange={(event) => onCardNoChange(event.target.value.trim())}
-          onPressEnter={onReadCard}
-        />
-        <Button type="primary" loading={loading} onClick={onReadCard}>
-          读取
-        </Button>
-      </Space.Compact>
-
       <Input
         allowClear
         prefix={<SearchOutlined />}
-        placeholder="人员编号 / 姓名 / 卡号"
+        style={{ width: '100%' }}
+        placeholder="卡号 / 姓名 / 编号"
         value={keyword}
         onChange={(event) => setKeyword(event.target.value)}
+        onPressEnter={readOrSearch}
+        suffix={
+          <ReadCardButton
+            variant="icon"
+            type="text"
+            text="读卡"
+            title="用本机读卡器读取卡片，读出后直接带出账户；右侧齿轮打开读卡器诊断（可做原始帧测试）"
+            onCardRead={(card) => {
+              if (!card.cardNo) return;
+              setKeyword(card.cardNo);
+              // 读卡即办业务：读出卡号立刻带出账户，不用再点按钮/回车
+              if (onScanCard) onScanCard(card);
+              else onReadCard(card.cardNo);
+            }}
+          />
+        }
       />
 
       <div className="card-tree-search-row" style={{ marginTop: 8 }}>
@@ -326,8 +355,8 @@ export function FundPersonAside({
         <div className="fund-aside-guide">
           <span>1</span>
           <p>
-            <strong>读取或检索账户</strong>
-            输入完整卡号可直接读取；也可以按人员编号、姓名或卡号查找。
+            <strong>读卡或检索账户</strong>
+            点输入框右侧的读卡按钮直接刷卡带出账户；手工输卡号后回车读取，输姓名或编号则从下方列表点选。
           </p>
         </div>
       )}
@@ -578,17 +607,17 @@ export function FundRecordSection({ title, amountLabel, personId, query, detail,
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  /** 查询失败原因：以前这里静默吞掉异常，接口 403/500 时表格只会是空的，现场无法判断是没数据还是没权限 */
+  const [error, setError] = useState<string | null>(null);
 
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [current, setCurrent] = useState<CardFundRecordDetail | null>(null);
 
   const load = useCallback(() => {
-    if (!personId) {
-      setRows([]);
-      setTotal(0);
-      return;
-    }
+    // 没读卡时也查：后端在 personId 为空时按时间段返回全部人员的记录，
+    // 以前这里直接 return，导致页面一打开明细就是空的，现场以为表格坏了。
+    // 读了卡再自动收窄到当前人员，两种状态都能看到东西。
     setLoading(true);
     query({
       personId,
@@ -600,10 +629,12 @@ export function FundRecordSection({ title, amountLabel, personId, query, detail,
       .then((result) => {
         setRows(result.items);
         setTotal(result.total);
+        setError(null);
       })
-      .catch(() => {
+      .catch((e) => {
         setRows([]);
         setTotal(0);
+        setError(e instanceof Error ? e.message : '记录查询失败');
       })
       .finally(() => setLoading(false));
   }, [personId, query, range, page, pageSize]);
@@ -682,13 +713,25 @@ export function FundRecordSection({ title, amountLabel, personId, query, detail,
             }
           }}
         />
-        <Button icon={<ReloadOutlined />} onClick={load} disabled={!personId}>
+        <Button icon={<ReloadOutlined />} onClick={load} disabled={loading}>
           刷新
         </Button>
         <span className="card-muted">
-          {personId ? '默认查询近 30 天，截止日当天包含全天记录' : '请先在左侧读取账户后再查询记录'}
+          {personId
+            ? '仅显示当前人员的记录，默认查询近 30 天，截止日当天包含全天记录'
+            : '未读取账户时显示全部人员的记录；读取账户后自动只看该人员'}
         </span>
       </div>
+
+      {error ? (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 8 }}
+          message={`${title}查询失败`}
+          description={error}
+        />
+      ) : null}
 
       <Table
         rowKey="idKey"
@@ -697,6 +740,11 @@ export function FundRecordSection({ title, amountLabel, personId, query, detail,
         columns={columns}
         dataSource={rows}
         scroll={{ x: 760 }}
+        locale={{
+          emptyText: error
+            ? '查询失败，原因见上方提示'
+            : `${range[0].format('YYYY-MM-DD')} 至 ${range[1].format('YYYY-MM-DD')} 没有${title}`,
+        }}
         pagination={{
           current: page,
           pageSize,
