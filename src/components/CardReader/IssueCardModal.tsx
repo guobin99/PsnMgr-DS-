@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Alert, App, Checkbox, Form, Input, Modal, Typography } from 'antd';
 import { useCardReader } from '@/hooks/useCardReader';
-import { checkCardAvailable, issueCard } from '@/services/cardAccount';
+import { checkCardAvailable, fetchAccount, issueCard } from '@/services/cardAccount';
 import { reportCardWrite } from '@/services/cardReaderApi';
 import { toCardTypeNo } from '@/services/cardReader';
-import type { CardOpenOptions } from '@/types/cardAccount';
-import { newRequestNo } from '@/pages/card/accountShared';
+import type { CardAccountRow, CardOpenOptions } from '@/types/cardAccount';
+import { money, newRequestNo } from '@/pages/card/accountShared';
 import ReadCardButton from './ReadCardButton';
 
 /** 开卡弹窗的目标人员：已开户（有帐户类别）但未填卡号的虚拟账户 */
@@ -45,8 +45,19 @@ export default function IssueCardModal({ open, target, options, onClose, onSucce
   const [form] = Form.useForm<IssueFormValues>();
   const [saving, setSaving] = useState(false);
   const [cardCheck, setCardCheck] = useState('');
+  // 开卡时要把库里的余额写进卡片（IC 卡金额以卡内为准），所以先取一次账户详情
+  const [account, setAccount] = useState<CardAccountRow | null>(null);
 
   const isIcCard = options?.isIcCard === true;
+
+  useEffect(() => {
+    if (open && target) {
+      setAccount(null);
+      void fetchAccount(target.personId)
+        .then(setAccount)
+        .catch(() => setAccount(null));
+    }
+  }, [open, target?.personId]);
 
   useEffect(() => {
     if (open && target) {
@@ -106,10 +117,12 @@ export default function IssueCardModal({ open, target, options, onClose, onSucce
         ? password.padStart(4, '0')
         : undefined;
 
-    const saveToDb = async () => {
+    /** 落库。resolvedCardSn 是写卡时从卡片读到的物理序列号，操作员没手输时用它登记 */
+    const saveToDb = async (resolvedCardSn?: string) => {
+      const cardSn = isIcCard ? String(resolvedCardSn ?? values.CardSn ?? '').trim() : '';
       await issueCard(current.personId, {
         CardNo: cardNo,
-        CardSn: isIcCard ? values.CardSn?.trim() || undefined : undefined,
+        CardSn: cardSn || undefined,
         Password: password,
         ConfirmBlacklist: values.ConfirmBlacklist === true,
         Remark: values.Remark?.trim() || undefined,
@@ -139,8 +152,20 @@ export default function IssueCardModal({ open, target, options, onClose, onSucce
       content: (
         <ul style={{ paddingLeft: 18, lineHeight: 1.9, margin: 0 }}>
           <li>卡号：{cardNo}</li>
+          <li>
+            卡序列号：
+            {values.CardSn?.trim() ? (
+              values.CardSn.trim()
+            ) : (
+              <span style={{ color: '#1677ff' }}>未填，写入时自动从卡片读取并登记</span>
+            )}
+          </li>
           <li>人员：{personName || current.personNo || `#${current.personId}`}</li>
           {current.cardTypeName ? <li>帐户类别：{current.cardTypeName}</li> : null}
+          <li>
+            卡内金额：主账户 ¥{money(account?.balance ?? 0)}
+            {(account?.smallBalance ?? 0) > 0 ? `，小账户 ¥${money(account?.smallBalance ?? 0)}` : ''}
+          </li>
           {cardPassword ? <li>帐户密码：{cardPassword}</li> : <li>帐户密码：不写入卡片（需为 1~5 位数字）</li>}
           {canWriteName ? <li>姓名：{personName}</li> : null}
           <li style={{ color: '#8c8c8c' }}>
@@ -174,12 +199,27 @@ export default function IssueCardModal({ open, target, options, onClose, onSucce
               cardTypeNo: toCardTypeNo(current.cardTypeNo ?? ''),
               password: cardPassword,
               compCode: readerConfig.compCode || undefined,
-              mainBalance: 0,
+              mainBalance: account?.balance ?? 0,
+              smallBalance: (account?.smallBalance ?? 0) > 0 ? account?.smallBalance ?? undefined : undefined,
               personName: canWriteName ? personName : undefined,
             },
             { expectCardNo: cardNo },
           );
           cardWritten = true;
+
+          // 卡序列号：没手输就用写卡时读到的卡片物理序列号；手输与卡片不一致时按卡片更正
+          const typedCardSn = String(values.CardSn ?? '').trim();
+          const actualCardSn = String(result.uid ?? '').trim();
+          const resolvedCardSn = actualCardSn || typedCardSn;
+          if (actualCardSn && typedCardSn !== actualCardSn) {
+            form.setFieldValue('CardSn', actualCardSn);
+            if (typedCardSn) {
+              message.warning(`输入的卡序列号 ${typedCardSn} 与卡片实际序列号 ${actualCardSn} 不一致，已按卡片实际序列号登记`);
+            } else {
+              message.info(`未填卡序列号，已从卡片读取 ${actualCardSn} 并登记`);
+            }
+          }
+
           reportCardWrite({
             cardNo,
             personId: current.personId,
@@ -190,10 +230,12 @@ export default function IssueCardModal({ open, target, options, onClose, onSucce
             card: result.card,
           }).catch(() => undefined);
 
-          await saveToDb();
+          await saveToDb(resolvedCardSn);
           modal.success({
             title: '开卡完成，卡片已写入',
-            content: `卡号 ${result.card?.cardNo ?? cardNo}，已回读校验；人员卡号已绑定。`,
+            content: `卡号 ${result.card?.cardNo ?? cardNo}${
+              resolvedCardSn ? `，卡序列号 ${resolvedCardSn}` : ''
+            }，已回读校验；人员卡号已绑定。`,
           });
         } catch (error) {
           const text = error instanceof Error ? error.message : '操作失败';
@@ -240,7 +282,11 @@ export default function IssueCardModal({ open, target, options, onClose, onSucce
           showIcon
           style={{ marginBottom: 16 }}
           message={`为 ${target.personName || target.personNo || `#${target.personId}`} 绑定卡号`}
-          description="该人员已开户但未填卡号（虚拟账户），开卡仅绑定卡号，不改动帐户余额与流水。"
+          description={
+            isIcCard
+              ? '该人员已开户但未填卡号。IC 卡的金额写在卡片上，开卡会把库内余额写入卡片并回读校验；不改动帐户余额与流水。'
+              : '该人员已开户但未填卡号（虚拟账户），开卡仅绑定卡号，不改动帐户余额与流水。'
+          }
         />
       ) : null}
       <Form form={form} layout="vertical" requiredMark={false}>
@@ -277,8 +323,8 @@ export default function IssueCardModal({ open, target, options, onClose, onSucce
           />
         </Form.Item>
         {isIcCard ? (
-          <Form.Item label="卡序列号" name="CardSn" extra="仅 IC 卡启用，读卡时自动回填">
-            <Input maxLength={12} placeholder="仅 IC 卡可填" />
+          <Form.Item label="卡序列号" name="CardSn" extra="仅 IC 卡启用，读卡时自动回填；留空则写卡时自动从卡片读取并登记">
+            <Input maxLength={12} placeholder="留空则写卡时自动读取" />
           </Form.Item>
         ) : null}
         <Form.Item label="帐户密码" name="Password" extra="可选；开卡时留空则不修改帐户密码；写入卡片需为 1~5 位数字">

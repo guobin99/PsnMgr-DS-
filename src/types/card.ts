@@ -279,6 +279,8 @@ export interface CardImportPreview {
   errorCount: number;
   /** 填了有效帐户类别且未开户、将在提交时自动开户的行数 */
   autoOpenCount?: number;
+  /** IC 卡且未填卡号、本次不会自动开户的行数（导入后可用「开卡」补开） */
+  autoOpenNoCardCount?: number;
   errors: Array<{ row: number; column?: string; code?: string; message?: string }>;
 }
 

@@ -377,6 +377,14 @@ export default function ImportPage() {
             { key: 'autoOpen', label: '将自动开户', children: preview.autoOpenCount ?? 0 },
             { key: 'error', label: '校验不通过', children: preview.errorCount },
           ]} />
+          {(preview.autoOpenNoCardCount ?? 0) > 0 ? (
+            <Alert
+              style={{ marginTop: 12 }}
+              type="warning"
+              showIcon
+              message={`有 ${preview.autoOpenNoCardCount} 行填了帐户类别但未填卡号：当前卡类型为 IC 卡，开户金额需写入卡片，这些行本次只导入人员、不会自动开户。导入后可在「人员档案」或「已开户账户」用「开卡」补开。`}
+            />
+          ) : null}
           {preview.errorCount > 0 ? (
             <>
               <Alert

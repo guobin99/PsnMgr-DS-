@@ -258,11 +258,12 @@ export default function CardChangePage() {
       !String(values.Password ?? '').trim() && !String(values.AuthCode ?? '').trim();
 
     /** 落库。只在「写新卡成功」或「ID 卡无需写卡」之后调用，保证旧卡不会提前作废 */
-    const saveToDb = async (cardWritten: boolean) => {
+    const saveToDb = async (cardWritten: boolean, resolvedCardSn?: string) => {
+      const newCardSn = context?.isIcCard ? String(resolvedCardSn ?? values.NewCardSn ?? '').trim() : '';
       const result = await changeCard(target.personId, {
         OldCardNo: context?.oldCardNo ?? undefined,
         NewCardNo: newCardNo,
-        NewCardSn: context?.isIcCard ? values.NewCardSn?.trim() || undefined : undefined,
+        NewCardSn: newCardSn || undefined,
         AlterFee: values.AlterFee ?? 0,
         ResetPassword: values.ResetPassword === true,
         NewPassword: values.ResetPassword ? values.NewPassword?.trim() || undefined : undefined,
@@ -305,6 +306,14 @@ export default function CardChangePage() {
       content: (
         <ul style={{ paddingLeft: 18, lineHeight: 1.9, margin: 0 }}>
           <li>新卡号：{newCardNo}</li>
+          <li>
+            新卡序列号：
+            {values.NewCardSn?.trim() ? (
+              values.NewCardSn.trim()
+            ) : (
+              <span style={{ color: '#1677ff' }}>未填，写入时自动从卡片读取并登记</span>
+            )}
+          </li>
           <li>帐户类别：{context?.typeNo || '-'}</li>
           <li>主账户：¥{money(carriedBalance)}</li>
           <li>小账户：¥0.00（换卡按 CS 口径清零）</li>
@@ -355,6 +364,20 @@ export default function CardChangePage() {
             { expectCardNo: newCardNo },
           );
           cardWritten = true;
+
+          // 新卡序列号：没手输就用写卡时读到的卡片物理序列号；手输与卡片不一致时按卡片更正
+          const typedCardSn = String(values.NewCardSn ?? '').trim();
+          const actualCardSn = String(written.uid ?? '').trim();
+          const resolvedCardSn = actualCardSn || typedCardSn;
+          if (actualCardSn && typedCardSn !== actualCardSn) {
+            form.setFieldValue('NewCardSn', actualCardSn);
+            if (typedCardSn) {
+              message.warning(`输入的新卡序列号 ${typedCardSn} 与卡片实际序列号 ${actualCardSn} 不一致，已按卡片实际序列号登记`);
+            } else {
+              message.info(`未填新卡序列号，已从卡片读取 ${actualCardSn} 并登记`);
+            }
+          }
+
           reportCardWrite({
             cardNo: newCardNo,
             personId: target.personId,
@@ -366,7 +389,7 @@ export default function CardChangePage() {
           }).catch(() => undefined);
 
           // 3. 写卡成功才落库
-          await saveToDb(true);
+          await saveToDb(true, resolvedCardSn);
         } catch (error) {
           const text = error instanceof Error ? error.message : '操作失败';
           if (!cardWritten) {
@@ -780,11 +803,11 @@ export default function CardChangePage() {
               rules={[{ max: 12, message: '不超过 12 位' }]}
               extra={
                 context?.isIcCard
-                  ? '仅 IC 卡需要录入，最长 12 位'
+                  ? '仅 IC 卡需要录入，最长 12 位；留空则在写卡时自动从卡片读取并登记'
                   : '账户信息登记的卡类型不是 IC 卡，不启用卡序列号（卡号已存序列号）'
               }
             >
-              <Input maxLength={12} disabled={!context?.isIcCard} placeholder="仅 IC 卡可填" />
+              <Input maxLength={12} disabled={!context?.isIcCard} placeholder="留空则写卡时自动读取" />
             </Form.Item>
             <Form.Item name="AlterFee" label="工本费" extra="只登记不退">
               <InputNumber min={0} max={99999999} precision={2} style={{ width: '100%' }} />

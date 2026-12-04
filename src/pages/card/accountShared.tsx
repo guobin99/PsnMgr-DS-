@@ -62,6 +62,24 @@ export function newRequestNo(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/**
+ * 生成凭证号（窗口业务手工填写的票据号）。
+ * 格式：PZ + yyyyMMddHHmmss + 3 位随机数，例如 PZ20261204103015268。
+ * 同一秒内仍可能重复，最终唯一性由操作员或后端校验兜底。
+ */
+export function newVoucherNo(): string {
+  const now = new Date();
+  const pad = (value: number, len = 2) => String(value).padStart(len, '0');
+  const stamp =
+    now.getFullYear() +
+    pad(now.getMonth() + 1) +
+    pad(now.getDate()) +
+    pad(now.getHours()) +
+    pad(now.getMinutes()) +
+    pad(now.getSeconds());
+  return `PZ${stamp}${pad(Math.floor(Math.random() * 1000), 3)}`;
+}
+
 /** 冻结原因候选（写入 BS_CardLog.Remark 与 BS_CardExt） */
 export const FREEZE_REASONS = ['卡片遗失待核实', '人员离职待结算', '账户金额待核对', '消费纠纷待处理', '其他'];
 
