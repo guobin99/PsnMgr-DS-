@@ -51,6 +51,20 @@ const registry: Record<string, ComponentType> = {
   '/card/subsidy': lazy(() => import('@/pages/card/SubsidyPage')),
   '/card/cashier-auth': lazy(() => import('@/pages/card/CashierAuthPage')),
   '/card/pay-order': lazy(() => import('@/pages/card/PayOrderPage')),
+
+  // 卡务中心-结算与报表
+  '/card/report/cashier': lazy(() => import('@/pages/card/report/CashierReportPage')),
+  '/card/report/balance': lazy(() => import('@/pages/card/report/BalanceReportPage')),
+  '/card/report/card-state': lazy(() => import('@/pages/card/report/CardStateReportPage')),
+  '/card/report/fund-detail': lazy(() => import('@/pages/card/report/FundDetailReportPage')),
+  '/card/report/roster': lazy(() => import('@/pages/card/report/RosterReportPage')),
+
+  // 卡务中心-日志与维护
+  '/card/log': lazy(() => import('@/pages/card/maint/SystemLogPage')),
+  '/card/backup': lazy(() => import('@/pages/card/maint/BackupPage')),
+  '/card/clean': lazy(() => import('@/pages/card/maint/CleanPage')),
+  '/card/blacklist': lazy(() => import('@/pages/card/maint/BlacklistPage')),
+  '/card/settlement': lazy(() => import('@/pages/card/maint/SettlementPage')),
 }
 
 /** 查找路径对应的真实页面；未注册返回 null，由调用方回退占位组件 */

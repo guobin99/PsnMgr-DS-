@@ -77,7 +77,7 @@ async function fetchBlobUrl(url: string, params?: Record<string, unknown>): Prom
 /* ---------------- 人员档案 ---------------- */
 
 export function fetchCardPersons(query: CardPersonQuery): Promise<PagedResult<CardPerson>> {
-  return request<PagedResult<CardPerson>>({ url: '/card/persons', method: 'get', params: query });
+  return request<PagedResult<CardPerson>>({ url: '/card/persons/list', method: 'get', params: query });
 }
 
 export function fetchNextPersonNo(): Promise<{ personNo: string }> {

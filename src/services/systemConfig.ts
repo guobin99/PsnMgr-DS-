@@ -319,7 +319,7 @@ export function createTransfer(data: { TaskCode: string; Direction: string; Targ
 /* ---------------- 黑名单 ---------------- */
 
 export function fetchBlacklist(params: Record<string, unknown>) {
-  return api.get<{ total: number; items: BlacklistItem[] }>('/system/blacklist', params);
+  return api.get<{ total: number; items: BlacklistItem[] }>('/system/blacklist/list', params);
 }
 
 export function fetchBlacklistItem(id: number): Promise<BlacklistItem> {

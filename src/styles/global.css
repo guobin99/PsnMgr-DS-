@@ -2944,3 +2944,708 @@ a {
 .fund-row-timeout > td {
   background: #fffbe6;
 }
+
+
+/* =====================================================================
+ * 卡务中心-结算与报表
+ * 五个页面共用：查询条吸顶、结果区元信息、口径提示条、数字卡、通用表格、
+ * 环形图 / 趋势图、部门×状态交叉表、二维码缩略图
+ * ===================================================================== */
+
+/* 查询条：内容区顶部吸顶，滚动时仍可改条件（文档 3.3） */
+.report-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  padding: 10px 12px;
+  border: 1px solid #e6ecf7;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(28, 51, 90, 0.04);
+}
+
+.report-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #5a6b82;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 口径提示条：服务端 notes 渲染为表格上方的浅色条 */
+.report-notes {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 1px solid #ffe9b3;
+  border-radius: 8px;
+  background: #fffbe6;
+  color: #8a6d1a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.report-notes .anticon {
+  margin-top: 2px;
+}
+
+/* 敏感信息提示 */
+.report-sensitive {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  height: 22px;
+  border-radius: 11px;
+  background: #fff1f0;
+  color: #cf1322;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* 结果区元信息：生成时间 / 数据截止 / 口径角标 */
+.report-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  color: #667085;
+  font-size: 12px;
+}
+
+.report-meta b {
+  color: #1d2939;
+  font-weight: 600;
+}
+
+/* 数字卡组 */
+.report-stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.report-stat-row.is-compact {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.report-stat {
+  padding: 12px 14px;
+  border: 1px solid #e6ecf7;
+  border-radius: 10px;
+  background: #fbfcff;
+}
+
+.report-stat-label {
+  display: block;
+  color: #667085;
+  font-size: 12px;
+}
+
+.report-stat-value {
+  display: block;
+  margin: 4px 0 2px;
+  color: #1d2939;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.report-stat-suffix {
+  margin-left: 4px;
+  font-size: 12px;
+  font-style: normal;
+  color: #98a2b3;
+}
+
+.report-stat-hint {
+  display: block;
+  color: #98a2b3;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.report-stat.is-income {
+  border-color: #cdebd4;
+  background: #f6fdf8;
+}
+
+.report-stat.is-income .report-stat-value {
+  color: #12793a;
+}
+
+.report-stat.is-expense {
+  border-color: #fbdedb;
+  background: #fff9f8;
+}
+
+.report-stat.is-expense .report-stat-value {
+  color: #b42318;
+}
+
+.report-stat.is-warn {
+  border-color: #ffe1a8;
+  background: #fffbf0;
+}
+
+.report-stat.is-warn .report-stat-value {
+  color: #ad6800;
+}
+
+/* 通用报表表格 */
+.report-table-wrap .ant-table {
+  font-size: 12px;
+}
+
+.report-table-wrap .ant-table-thead > tr > th {
+  background: #f5f8ff;
+  color: #344054;
+  font-weight: 600;
+}
+
+.report-money {
+  font-variant-numeric: tabular-nums;
+}
+
+.report-money.is-negative {
+  color: #b42318;
+}
+
+.report-money.is-positive {
+  color: #12793a;
+}
+
+.report-money.is-diff {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #fffbe6;
+  color: #ad6800;
+  font-weight: 600;
+}
+
+/* 合计行：与表头列序对齐 */
+.report-sum-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 8px 0;
+  border-top: 1px solid #e6ecf7;
+  color: #1d2939;
+  font-weight: 600;
+}
+
+.report-sum-label {
+  flex: 0 0 auto;
+  padding-right: 12px;
+  color: #667085;
+  font-weight: 500;
+}
+
+.report-sum-cell {
+  flex: 1 1 auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 占比进度条 */
+.report-ratio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.report-ratio-bar {
+  flex: 1 1 auto;
+  height: 6px;
+  min-width: 40px;
+  border-radius: 3px;
+  background: #eef1f6;
+  overflow: hidden;
+}
+
+.report-ratio-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #69b1ff, #1677ff);
+}
+
+.report-ratio-text {
+  flex: 0 0 auto;
+  color: #667085;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 行状态 */
+.report-row-warn > td {
+  background: #fffbe6 !important;
+}
+
+.report-row-deleted > td {
+  color: #98a2b3;
+  background: #fafafa;
+}
+
+.report-del-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #f2f4f7;
+  color: #667085;
+  font-size: 11px;
+}
+
+.report-expand {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 24px;
+  color: #344054;
+  font-size: 12px;
+}
+
+/* 分页条 */
+.report-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+
+.report-pager a.is-disabled {
+  color: #c0c6cf;
+  cursor: not-allowed;
+}
+
+.report-page-size {
+  height: 26px;
+  border: 1px solid #d9e2ec;
+  border-radius: 6px;
+  color: #344054;
+  font-size: 12px;
+}
+
+/* 图表区 */
+.report-chart-row {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.report-chart-card {
+  padding: 12px 14px;
+  border: 1px solid #e6ecf7;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.report-chart-card h4,
+.report-cross-head h4 {
+  margin: 0 0 8px;
+  color: #344054;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.report-donut {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.report-donut-value {
+  fill: #1d2939;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.report-donut-label {
+  fill: #98a2b3;
+  font-size: 11px;
+}
+
+.report-donut-legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.report-donut-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  color: #5a6b82;
+}
+
+.report-donut-legend i,
+.report-trend-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.report-donut-legend b {
+  color: #1d2939;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-trend svg {
+  display: block;
+}
+
+.report-trend-axis {
+  fill: #98a2b3;
+  font-size: 10px;
+}
+
+.report-trend-legend {
+  display: flex;
+  gap: 14px;
+  color: #667085;
+  font-size: 11px;
+}
+
+.report-trend-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 部门 × 状态 交叉表 */
+.report-cross-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.report-cross-wrap {
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid #e6ecf7;
+  border-radius: 10px;
+}
+
+.report-cross-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.report-cross-table th,
+.report-cross-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #eef1f6;
+  color: #344054;
+  white-space: nowrap;
+}
+
+.report-cross-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f5f8ff;
+  color: #344054;
+  font-weight: 600;
+}
+
+.report-cross-table tr.is-warn td {
+  background: #fffbe6;
+}
+
+.report-cross-table tr.is-total td {
+  background: #f8fafc;
+  font-weight: 600;
+}
+
+.report-warn-icon {
+  margin-left: 6px;
+  color: #fa8c16;
+}
+
+.report-compare-line {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f7f9fc;
+  color: #5a6b82;
+  font-size: 12px;
+}
+
+/* 二维码缩略图 */
+.report-qr-thumb {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #e6ecf7;
+  border-radius: 4px;
+  cursor: zoom-in;
+  object-fit: contain;
+}
+
+.report-qr-empty {
+  color: #c0c6cf;
+  font-size: 11px;
+}
+
+/* 加载态 */
+.report-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 60px 0;
+  color: #667085;
+  font-size: 12px;
+}
+
+@media (max-width: 1440px) {
+  .report-stat-row,
+  .report-stat-row.is-compact {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .report-chart-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   卡务中心 - 日志与维护（/card/log、/card/backup、/card/clean、/card/blacklist、/card/settlement）
+   与「结算与报表」共用 .report-money 等原子类，此处只补维护模块特有的版式
+   ========================================================================== */
+.maint-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 2px 24px;
+}
+
+.maint-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  background: var(--bg-elevated, #fff);
+  border: 1px solid var(--border-color, #f0f0f0);
+  border-radius: 8px;
+}
+
+.maint-header-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.maint-header-desc {
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.maint-header-extra {
+  flex: none;
+}
+
+.maint-domain-tip {
+  font-size: 12px;
+}
+
+/* 工具条：与报表保持一致的 sticky 行为，长表格滚动时筛选条件始终可见 */
+.maint-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 8px 0 12px;
+}
+
+.maint-table-tip {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.maint-stat-card {
+  border-left: 3px solid var(--brand-color, #1677ff);
+}
+
+/* 备份页：左侧表单 + 右侧环境状态的栅格 */
+.maint-grid {
+  display: grid;
+  grid-template-columns: minmax(360px, 1.15fr) minmax(320px, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 1180px) {
+  .maint-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.maint-card-form .ant-form-item,
+.maint-card-env .ant-form-item {
+  margin-bottom: 14px;
+}
+
+.maint-space-hint {
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  background: var(--fill-quaternary, #fafafa);
+  border-radius: 6px;
+}
+
+.maint-split {
+  display: inline-block;
+  width: 1px;
+  height: 12px;
+  background: var(--border-color, #e5e5e5);
+  vertical-align: middle;
+}
+
+/* 门禁清单：未满足项逐条列出，而不是只给一个笼统错误 */
+.maint-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--fill-quaternary, #fafafa);
+  border-radius: 6px;
+}
+
+.maint-gate-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.maint-gate-item.is-ok {
+  color: var(--text-2, #595959);
+}
+
+.maint-gate-item.is-ok .anticon {
+  color: #52c41a;
+}
+
+.maint-gate-item.is-fail {
+  color: #cf1322;
+}
+
+.maint-gate-label {
+  flex: none;
+}
+
+.maint-gate-hint {
+  font-size: 12px;
+  color: var(--text-3, #8c8c8c);
+}
+
+.maint-gate-summary {
+  margin-top: 4px;
+  padding-top: 6px;
+  font-size: 12px;
+  border-top: 1px dashed var(--border-color, #e5e5e5);
+}
+
+.maint-gate-summary.is-ok {
+  color: #389e0d;
+}
+
+.maint-gate-summary.is-fail {
+  color: #cf1322;
+}
+
+.maint-gate-plain {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.maint-confirm-card {
+  margin-top: 12px;
+  border: 1px dashed var(--border-color, #d9d9d9);
+}
+
+.maint-muted {
+  color: var(--text-4, #bfbfbf);
+}
+
+.maint-warn-tag {
+  border-style: dashed;
+}
+
+/* 操作日志前后值对比：新增绿、删除红、修改黄 */
+.maint-diff {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.maint-diff th,
+.maint-diff td {
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+  border: 1px solid var(--border-color, #f0f0f0);
+  word-break: break-all;
+}
+
+.maint-diff th {
+  background: var(--fill-quaternary, #fafafa);
+  font-weight: 600;
+}
+
+.maint-diff-key {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  color: var(--text-2, #595959);
+}
+
+.maint-diff-add {
+  background: #f6ffed;
+}
+
+.maint-diff-del {
+  background: #fff1f0;
+}
+
+.maint-diff-mod {
+  background: #fffbe6;
+}
+
+.maint-diff-empty {
+  color: var(--text-4, #bfbfbf);
+  font-style: italic;
+}
+
+.maint-diff-json {
+  max-height: 320px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.6;
+  background: var(--fill-quaternary, #fafafa);
+  border-radius: 6px;
+}
+
+@media (max-width: 1440px) {
+  .maint-header {
+    flex-direction: column;
+  }
+
+  .maint-header-extra {
+    width: 100%;
+  }
+}
