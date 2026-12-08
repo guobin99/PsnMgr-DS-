@@ -212,21 +212,6 @@ export interface BlacklistItem {
   releaseable: boolean;
   addUser?: string | null;
   source: string;
-  /** 详情接口附带的操作留痕，列表接口不返回 */
-  history?: BlacklistLogRow[] | null;
-}
-
-/** 黑名单操作留痕：BS_BlacklistLog */
-export interface BlacklistLogRow {
-  id: number;
-  cardNo?: string | null;
-  personId?: number | null;
-  action?: string | null;
-  actionText?: string | null;
-  reason?: string | null;
-  batchNo?: string | null;
-  opUser?: string | null;
-  opTime?: string | null;
 }
 
 export interface CardLookup {

@@ -207,21 +207,18 @@ export default function BlacklistPage() {
       const result = await importBlacklist(items);
       if (result.errors.length > 0) {
         modal.info({
-          title: `新增 ${result.added} 条，重复 ${result.duplicate} 条，失败 ${result.failed} 条`,
-          width: 560,
+          title: `成功 ${result.added} 条，跳过 ${result.skipped} 条`,
+          width: 520,
           content: (
             <div style={{ maxHeight: 320, overflow: 'auto', lineHeight: 1.9 }}>
-              <div style={{ color: '#5a6b82', marginBottom: 4 }}>批次号：{result.batchNo}</div>
-              {result.errors.map((item) => (
-                <div key={`${item.line}-${item.cardNo}`}>
-                  第 {item.line} 行 {item.cardNo || '（空卡号）'}：{item.message}
-                </div>
+              {result.errors.map((text) => (
+                <div key={text}>{text}</div>
               ))}
             </div>
           ),
         });
       } else {
-        message.success(`新增 ${result.added} 条，重复 ${result.duplicate} 条，失败 ${result.failed} 条`);
+        message.success(`成功加入 ${result.added} 条，跳过 ${result.skipped} 条`);
       }
       setImportOpen(false);
       setImportText('');

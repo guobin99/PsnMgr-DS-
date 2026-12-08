@@ -1,7 +1,6 @@
 import { api } from '@/services/http';
 import type {
   BlacklistItem,
-  BlacklistLogRow,
   CardLookup,
   CleanupPreview,
   ConsistencyItem,
@@ -306,23 +305,8 @@ export function runCleanup(data: {
   );
 }
 
-export function runSettle(data: {
-  CutoffDate: string;
-  ConfirmText: string;
-  BackupJobId?: number;
-  BackupDone?: boolean;
-  CsExited?: boolean;
-  Note?: string;
-}) {
-  return api.post<{
-    jobId: number;
-    runId: number;
-    status: number;
-    settleDate: string;
-    from: string;
-    to: string;
-    lastDate?: string | null;
-  }>('/system/maintenance/settle', data);
+export function runSettle(data: { CutoffDate: string; BackupDone: boolean; CsExited: boolean }) {
+  return api.post<{ jobId: number; status: number }>('/system/maintenance/settle', data);
 }
 
 export function createTransfer(data: { TaskCode: string; Direction: string; Target?: string; TargetKey?: string }) {
@@ -360,32 +344,7 @@ export function addBlacklist(data: {
 }
 
 export function importBlacklist(items: Array<{ cardNo: string; reason?: string }>) {
-  return api.post<{
-    batchNo: string;
-    total: number;
-    added: number;
-    duplicate: number;
-    skipped: number;
-    failed: number;
-    errors: Array<{ line: number; cardNo: string; message: string }>;
-  }>('/system/blacklist/import', { Items: items });
-}
-
-/** 单条黑名单记录的操作留痕（加入 / 导入 / 释放） */
-export function fetchBlacklistHistory(id: number): Promise<{ cardNo: string; items: BlacklistLogRow[] }> {
-  return api.get<{ cardNo: string; items: BlacklistLogRow[] }>(`/system/blacklist/${id}/history`);
-}
-
-/** 全部黑名单操作留痕（分页） */
-export function fetchBlacklistLogs(params: {
-  cardNo?: string;
-  action?: string;
-  begin?: string;
-  end?: string;
-  page?: number;
-  pageSize?: number;
-}): Promise<{ total: number; items: BlacklistLogRow[] }> {
-  return api.get<{ total: number; items: BlacklistLogRow[] }>('/system/blacklist/logs', params);
+  return api.post<{ added: number; skipped: number; errors: string[] }>('/system/blacklist/import', { Items: items });
 }
 
 export function releaseBlacklist(id: number, reason: string) {
