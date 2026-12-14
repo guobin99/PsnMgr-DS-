@@ -8,4 +8,6 @@ dist-ssr
 .idea
 *.log
 .tmp
+.tmp_*
 *.bak-*
+*.bak_*

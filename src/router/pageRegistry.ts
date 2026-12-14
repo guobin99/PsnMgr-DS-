@@ -65,6 +65,26 @@ const registry: Record<string, ComponentType> = {
   '/card/clean': lazy(() => import('@/pages/card/maint/CleanPage')),
   '/card/blacklist': lazy(() => import('@/pages/card/maint/BlacklistPage')),
   '/card/settlement': lazy(() => import('@/pages/card/maint/SettlementPage')),
+
+  // 消费管理 - 基础资料
+  '/consume/area': lazy(() => import('@/pages/consume/AreaPage')),
+  '/consume/repast': lazy(() => import('@/pages/consume/RepastPage')),
+  '/consume/menu': lazy(() => import('@/pages/consume/MenuPage')),
+  '/consume/daily-dish': lazy(() => import('@/pages/consume/DailyDishPage')),
+  '/consume/ware': lazy(() => import('@/pages/consume/WarePage')),
+  '/consume/discount': lazy(() => import('@/pages/consume/DiscountPage')),
+  '/consume/mode': lazy(() => import('@/pages/consume/ModePage')),
+  '/consume/terminal': lazy(() => import('@/pages/consume/TerminalPage')),
+  '/consume/keyvalue': lazy(() => import('@/pages/consume/KeyValuePage')),
+  '/consume/biometric': lazy(() => import('@/pages/consume/BiometricPage')),
+  '/consume/terminal-state': lazy(() => import('@/pages/consume/TerminalStatePage')),
+
+  // 消费管理-业务处理
+  '/consume/records': lazy(() => import('@/pages/consume/biz/RecordsPage')),
+  '/consume/correction': lazy(() => import('@/pages/consume/biz/CorrectionPage')),
+  '/consume/manual': lazy(() => import('@/pages/consume/biz/ManualPage')),
+  '/consume/import': lazy(() => import('@/pages/consume/biz/ImportPage')),
+  '/consume/reversal': lazy(() => import('@/pages/consume/biz/ReversalPage')),
 }
 
 /** 查找路径对应的真实页面；未注册返回 null，由调用方回退占位组件 */
