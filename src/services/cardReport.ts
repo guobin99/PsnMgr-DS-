@@ -52,8 +52,8 @@ async function blobError(blob: Blob): Promise<string | null> {
   if (!type.includes('json')) return null;
   const text = await blob.text();
   try {
-    const body = JSON.parse(text) as { message?: string };
-    return body?.message ?? '导出失败，请稍后重试';
+    const body = JSON.parse(text) as { message?: string; Message?: string; MessageDetail?: string };
+    return body?.message || body?.Message || '导出失败，请稍后重试';
   } catch {
     return '导出失败，请稍后重试';
   }

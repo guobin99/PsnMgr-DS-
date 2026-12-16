@@ -57,10 +57,12 @@ import {
   updateTerminal,
 } from '@/services/consume';
 import {
+  CONSUME_MODE_VALUES,
   CONSUME_USE_TYPES,
   ConsumeHint,
   ConsumePageHeader,
   SyncStatusTag,
+  allowedModeValues,
   consumeModeText,
   formatTime,
   intText,
@@ -100,6 +102,9 @@ export default function ConsumeTerminalPage() {
 
   const [keyGroups, setKeyGroups] = useState<ConsumeKeyGroupRow[]>([]);
   const [discounts, setDiscounts] = useState<ConsumeDiscountRow[]>([]);
+  // 消费模式目录取自系统参数 MODE_SF；capabilities 为后端按 CS 机型规则算出的各机型可用模式
+  const [modeOptions, setModeOptions] = useState<Array<{ value: number; label: string }>>([]);
+  const [modeCapabilities, setModeCapabilities] = useState<Array<{ value: number; modes: number[] }>>([]);
 
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -114,6 +119,7 @@ export default function ConsumeTerminalPage() {
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchForm] = Form.useForm();
   const [batchBusy, setBatchBusy] = useState(false);
+  const batchUseTypeWatch = Form.useWatch<number | undefined>('UseType', batchForm);
 
   const [taskOpen, setTaskOpen] = useState(false);
   const [taskNo, setTaskNo] = useState<string | null>(null);
@@ -140,6 +146,8 @@ export default function ConsumeTerminalPage() {
       });
       setRows(result.items ?? []);
       setTotal(result.total ?? 0);
+      if (result.modeOptions && result.modeOptions.length > 0) setModeOptions(result.modeOptions);
+      if (result.modeCapabilities && result.modeCapabilities.length > 0) setModeCapabilities(result.modeCapabilities);
     } catch (error) {
       message.error(error instanceof Error ? error.message : '加载终端失败');
     } finally {
@@ -163,16 +171,21 @@ export default function ConsumeTerminalPage() {
       .catch(() => setDiscounts([]));
   }, []);
 
-  // 文档 11.3 V1106：生物识别机型（KQ_UseType 2–11）只支持记份(1)/金额(3)，IC/ID 放开 0/1/2/3。
-  // 判据与后端 ConsumeMoc.AllowedModes 一致：否则前端会让人选“记次”，提交后被 V1106 拒回。
+  // 机型可用模式按 CS 源码 uMocSetSF 的规则判定，最终值集来自系统参数 MODE_SF。
+  // 判据与后端 ConsumeMoc.AllowedModes 一致，避免下拉出现该机型不支持的模式。
   const isBioUseType = useCallback((value?: number | null) => {
     const code = Number(value ?? 0);
     return CONSUME_USE_TYPES.some((item) => item.value === code && item.bio);
   }, []);
 
+  // 当前机型可用模式：优先用后端按 CS 规则算好的 capabilities，否则用本地同口径规则；
+  // 始终与 MODE_SF 值集取交集。下拉显示全部模式，不允许的置灰（见 ConsumeMode 的 Select）。
   const allowedModes = useMemo(() => {
-    return isBioUseType(useTypeWatch) ? [1, 3] : [0, 1, 2, 3];
-  }, [isBioUseType, useTypeWatch]);
+    const sfValues = modeOptions.length > 0 ? modeOptions.map((item) => item.value) : CONSUME_MODE_VALUES;
+    const cap = modeCapabilities.find((item) => item.value === Number(useTypeWatch));
+    if (cap) return sfValues.filter((v) => cap.modes.includes(v));
+    return allowedModeValues(useTypeWatch, sfValues);
+  }, [modeCapabilities, modeOptions, useTypeWatch]);
 
   useEffect(() => {
     const current = form.getFieldValue('ConsumeMode');
@@ -547,10 +560,24 @@ export default function ConsumeTerminalPage() {
     () => CONSUME_USE_TYPES.map((item) => ({ value: item.value, label: item.label })),
     [],
   );
-  const allModeOptions = useMemo(
-    () => [0, 1, 2, 3].map((value) => ({ value, label: consumeModeText(value) })),
-    [],
+  // 全部模式选项来自 MODE_SF（后端 modeOptions），缺失时回退到文档默认全集
+  const allModeValues = useMemo(
+    () => (modeOptions.length > 0 ? modeOptions.map((item) => item.value) : CONSUME_MODE_VALUES),
+    [modeOptions],
   );
+  const allModeOptions = useMemo(
+    () => (modeOptions.length > 0
+      ? modeOptions
+      : allModeValues.map((value) => ({ value, label: consumeModeText(value) }))),
+    [allModeValues, modeOptions],
+  );
+  // 批量范围指定机型时置灰该机型不支持的模式；未指定机型则保留全集，由后端逐台校验
+  const batchAllowedModes = useMemo(() => {
+    if (!batchUseTypeWatch) return allModeValues;
+    const cap = modeCapabilities.find((item) => item.value === Number(batchUseTypeWatch));
+    if (cap) return cap.modes;
+    return allowedModeValues(batchUseTypeWatch, allModeValues);
+  }, [allModeValues, batchUseTypeWatch, modeCapabilities]);
 
   return (
     <div className="system-page system-page-single">
@@ -871,8 +898,18 @@ export default function ConsumeTerminalPage() {
                   <>
                     <Row gutter={16}>
                       <Col span={12}>
-                        <Form.Item name="ConsumeMode" label="默认消费模式" rules={[{ required: true, message: '请选择模式' }]}>
-                          <Select options={allowedModes.map((value) => ({ value, label: consumeModeText(value) }))} />
+                        <Form.Item
+                          name="ConsumeMode"
+                          label="默认消费模式"
+                          extra={`当前机型“${useTypeLabel(useTypeWatch)}”可用：${allowedModes.map(consumeModeText).join(' / ')}；其余模式该机型不支持`}
+                          rules={[{ required: true, message: '请选择模式' }]}
+                        >
+                          <Select
+                            options={allModeOptions.map((item) => ({
+                              ...item,
+                              disabled: !allowedModes.includes(item.value),
+                            }))}
+                          />
                         </Form.Item>
                       </Col>
                       <Col span={12}>
@@ -996,7 +1033,13 @@ export default function ConsumeTerminalPage() {
           <Typography.Text type="secondary">按食堂或机型筛选目标终端，至少填写一项范围；随后选择需要统一修改的参数。</Typography.Text>
           <Space size={12} wrap style={{ display: 'flex', marginTop: 12 }}>
             <Form.Item name="ConsumeMode" label="默认消费模式" style={{ width: 170 }}>
-              <Select allowClear options={allModeOptions} />
+              <Select
+                allowClear
+                options={allModeOptions.map((item) => ({
+                  ...item,
+                  disabled: !batchAllowedModes.includes(item.value),
+                }))}
+              />
             </Form.Item>
             <Form.Item name="KeyType" label="键值组" style={{ width: 200 }}>
               <Select

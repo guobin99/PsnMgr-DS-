@@ -1,4 +1,4 @@
-import { blobClient as client, request } from '@/services/http';
+import { blobClient, request } from '@/services/http';
 import type {
   ConsumeCorrectionCandidatePage,
   ConsumeCorrectionPreview,
@@ -20,10 +20,13 @@ import type {
   ConsumeManualPreview,
   ConsumeManualRecordPage,
   ConsumeManualRequest,
+  ConsumeManualRevokePreview,
+  ConsumeManualRevokeRequest,
   ConsumeRecordQuery,
   ConsumeReversalActionResult,
   ConsumeReversalDecisionRequest,
   ConsumeReversalDetail,
+  ConsumeReversalExecuteRequest,
   ConsumeReversalPage,
   ConsumeReversalRequest,
   ConsumeTraceRow,
@@ -57,22 +60,64 @@ function clean<T extends object>(params?: T) {
   return result;
 }
 
+/**
+ * 后端 [FromBody] 用 System.Text.Json，只接受 ISO 8601 日期；
+ * 列表走 GET query string（模型绑定可解析空格），导出走 POST body 必须先规范化，
+ * 否则 "YYYY-MM-DD HH:mm:ss" 会反序列化失败并返回 400。
+ */
+function normalizeDateStrings(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data;
+  const source = data as Record<string, unknown>;
+  const result: Record<string, unknown> = {};
+  Object.keys(source).forEach((key) => {
+    const value = source[key];
+    result[key] = typeof value === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)
+      ? value.replace(' ', 'T')
+      : value;
+  });
+  return result;
+}
+
+/** 解析后端错误体：兼容 Api 信封(message) 与 ValidationProblemDetails(errors) */
+function readExportError(text: string, fallback: string): string {
+  try {
+    const body = JSON.parse(text) as {
+      message?: string;
+      Message?: string;
+      MessageDetail?: string;
+      title?: string;
+      errors?: Record<string, string[]>;
+    };
+    if (body?.message) return body.message;
+    if (body?.Message) return body.Message;
+    if (body?.MessageDetail) return body.MessageDetail;
+    if (body?.errors) {
+      for (const values of Object.values(body.errors)) {
+        if (Array.isArray(values) && values.length) return values[0];
+      }
+    }
+    if (body?.title) return body.title;
+  } catch {
+    /* 非 JSON 错误体，保留兜底提示 */
+  }
+  return fallback;
+}
+
 /** 导出统一走 POST + blob（条件多，避免超长 URL） */
 async function download(url: string, data: unknown, fileName: string) {
-  const response = await client.post(url, data ?? {}, {
+  const response = await blobClient.post(url, normalizeDateStrings(data ?? {}), {
     responseType: 'blob',
     headers: traceHeaders(),
+    // 错误体是 Blob，交由下面自行解析，避免拦截器读不到 message 而显示成“服务返回异常”
+    validateStatus: () => true,
   });
   const blob = response.data as Blob;
-  if (blob.type && blob.type.includes('application/json')) {
-    const text = await blob.text();
-    let message = '文件生成失败';
-    try {
-      message = (JSON.parse(text) as { message?: string }).message ?? message;
-    } catch {
-      /* 非 JSON 错误体，保留默认提示 */
-    }
-    throw new Error(message);
+  const contentType = String(response.headers?.['content-type'] ?? '');
+  if (response.status >= 400 || contentType.includes('application/json')) {
+    throw new Error(readExportError(
+      await blob.text(),
+      `导出失败（HTTP ${response.status || 500}），请稍后重试`,
+    ));
   }
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -152,7 +197,7 @@ export function exportCorrections(params: ConsumeRecordQuery) {
 
 /* ---------------- 900223 手工补消费 ---------------- */
 
-export function fetchManualOptions(params?: { keyword?: string; personId?: number; areaNo?: string }) {
+export function fetchManualOptions(params?: { keyword?: string; wareKeyword?: string; personId?: number; areaNo?: string }) {
   return request<ConsumeManualOptions>({
     url: `${BASE}/manual/options`,
     method: 'get',
@@ -184,11 +229,20 @@ export function fetchManualRecords(params: {
   return request<ConsumeManualRecordPage>({ url: `${BASE}/manual/records`, method: 'get', params: clean(params) });
 }
 
-export function revokeManual(idKey: number) {
+export function revokeManual(idKey: number, data?: ConsumeManualRevokeRequest) {
   return request<{ idKey: number; revokeId: number; refundFund: number; cardBalance: number; message: string }>({
     url: `${BASE}/manual/${idKey}/revoke`,
     method: 'post',
+    data: data ?? {},
     headers: traceHeaders(),
+  });
+}
+
+/** 撤销补录预览：返回是否 IC 卡、应写卡余额，供撤销前完成物理写卡 */
+export function previewRevokeManual(idKey: number) {
+  return request<ConsumeManualRevokePreview>({
+    url: `${BASE}/manual/${idKey}/revoke-preview`,
+    method: 'get',
   });
 }
 
@@ -314,10 +368,11 @@ export function decideReversalOrder(reversalNo: string, data: ConsumeReversalDec
   });
 }
 
-export function executeReversalOrder(reversalNo: string) {
+export function executeReversalOrder(reversalNo: string, data?: ConsumeReversalExecuteRequest) {
   return request<ConsumeReversalActionResult>({
     url: `${BASE}/reversal/orders/${reversalNo}/execute`,
     method: 'post',
+    data: data ?? {},
     headers: traceHeaders(),
   });
 }

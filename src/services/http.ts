@@ -28,6 +28,35 @@ export class ApiError extends Error {
 /** 兼容后端不同风格的成功码 */
 const SUCCESS_CODES = new Set<string | number>(['0', 0, '200', 200, 'SUCCESS', 'OK', 'success', 'ok'])
 
+/** 从后端错误体提取可读信息：兼容 Api 信封(message)、Web API 2(Message/MessageDetail)、ValidationProblemDetails(errors/title/detail) */
+function extractServerMessage(body: unknown, fallback: string): string {
+  if (!body || typeof body !== 'object') return fallback
+  const data = body as {
+    message?: unknown
+    Message?: unknown
+    MessageDetail?: unknown
+    title?: unknown
+    detail?: unknown
+    errors?: Record<string, string[] | string>
+  }
+  if (typeof data.message === 'string' && data.message.trim()) return data.message
+  // .NET Framework(Web API 2) 的框架级错误体是 PascalCase 的 Message / MessageDetail
+  if (typeof data.Message === 'string' && data.Message.trim()) {
+    const message = data.Message.trim()
+    const detail = typeof data.MessageDetail === 'string' ? data.MessageDetail.trim() : ''
+    return detail ? `${message}（${detail}）` : message
+  }
+  if (data.errors && typeof data.errors === 'object') {
+    for (const value of Object.values(data.errors)) {
+      if (Array.isArray(value) && value.length && typeof value[0] === 'string' && value[0].trim()) return value[0]
+      if (typeof value === 'string' && value.trim()) return value
+    }
+  }
+  if (typeof data.detail === 'string' && data.detail.trim()) return data.detail
+  if (typeof data.title === 'string' && data.title.trim()) return data.title
+  return fallback
+}
+
 const instance = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
   timeout: 20000,
@@ -47,7 +76,7 @@ instance.interceptors.response.use(
     if (body && typeof body === 'object' && 'code' in (body as Record<string, unknown>)) {
       const result = body as ApiResult<unknown>
       if (!SUCCESS_CODES.has(result.code)) {
-        throw new ApiError(result.message || '服务返回异常，请稍后重试', {
+        throw new ApiError(extractServerMessage(body, '服务返回异常，请稍后重试'), {
           code: result.code,
           kind: 'server',
           status: response.status,
@@ -60,7 +89,7 @@ instance.interceptors.response.use(
   (error: AxiosError<Record<string, unknown>>) => {
     const status = error.response?.status
     const body = error.response?.data
-    const serverMessage = typeof body?.message === 'string' ? body.message : undefined
+    const serverMessage = extractServerMessage(body, '') || undefined
     const isLoginRequest = (error.config?.url ?? '').includes('/auth/login')
 
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
@@ -143,8 +172,8 @@ blobClient.interceptors.response.use(
     if (payload instanceof Blob) {
       try {
         const text = await payload.text()
-        const body = JSON.parse(text) as { message?: string }
-        throw new ApiError(body?.message || '文件读取失败，请稍后重试', {
+        const body = JSON.parse(text) as { message?: string; Message?: string; MessageDetail?: string }
+        throw new ApiError(body?.message || body?.Message || body?.MessageDetail || '文件读取失败，请稍后重试', {
           status: error.response?.status,
           kind: 'server',
         })

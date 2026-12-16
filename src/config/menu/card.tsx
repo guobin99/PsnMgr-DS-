@@ -1,4 +1,4 @@
-// 卡务中心导航（5 个分组、29 个页面）
+// 卡务中心导航（5 个分组、30 个页面）
 import { IdcardOutlined } from '@ant-design/icons'
 import { defineDomain } from './builder'
 
@@ -44,6 +44,7 @@ export const cardDomain = defineDomain({
         ['补贴发放', '/card/subsidy', 'card:subsidy:view'],
         ['出纳授权', '/card/cashier-auth', 'card:cashierAuth:view'],
         ['支付订单与日志', '/card/pay-order', 'card:payOrder:view'],
+        ['余额校准', '/card/balance-adjust', 'card:adjust:view'],
       ],
     },
     {

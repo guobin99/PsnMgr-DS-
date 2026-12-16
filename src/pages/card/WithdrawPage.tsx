@@ -22,6 +22,7 @@ import {
   verifyWithdrawPassword,
 } from '@/services/cardFund';
 import type { CardWithdrawContext, CardWithdrawResult } from '@/types/cardFund';
+import type { IcCardInfo } from '@/services/cardReader';
 import { cardStateText, money, newRequestNo as makeRequestNo } from './accountShared';
 import {
   FundAccountPanel,
@@ -32,6 +33,7 @@ import {
   FundQuickAmounts,
   FundRecordSection,
   FundVoucherPanel,
+  fundDisplayAmounts,
   amountRule,
   toMoneyText,
   type VoucherData,
@@ -70,13 +72,17 @@ export default function WithdrawPage() {
   const [tailInput, setTailInput] = useState('');
   const [pwdFailCount, setPwdFailCount] = useState(0);
   const [cooldown, setCooldown] = useState(0);
+  const [scannedCard, setScannedCard] = useState<IcCardInfo | null>(null);
 
   const amount = Form.useWatch('Amount', form);
   const context = detail?.context;
   const limits = detail?.limits;
-  const before = context?.balance ?? 0;
-  const withdrawable = limits?.withdrawable ?? 0;
-  const subsidy = context?.subsidyFund ?? 0;
+  const amounts = fundDisplayAmounts(context, scannedCard);
+  const dbBefore = context?.balance ?? 0;
+  const before = amounts.balance;
+  // 界面可取款额按卡片实读余额计算；服务端仍按库内余额校验
+  const withdrawable = Math.max(0, before - Number(limits?.minBalance ?? 0));
+  const subsidy = amounts.subsidyFund;
   const finalAmount = takeAll ? before : Number(amount) || 0;
   const afterBalance = before - finalAmount;
   /** IC 卡判定与后端一致：帐户类别编号或账户信息的卡类型包含 IC */
@@ -121,6 +127,7 @@ export default function WithdrawPage() {
   );
 
   const handleReadCard = (value?: string) => {
+    setScannedCard(null);
     const text = (value ?? cardNo).trim();
     if (!text && !personId) {
       message.warning('请输入卡号或从左侧选择人员');
@@ -131,6 +138,7 @@ export default function WithdrawPage() {
 
   const handleReset = () => {
     setDetail(null);
+    setScannedCard(null);
     setPersonId(undefined);
     setCardNo('');
     setVoucher(null);
@@ -193,24 +201,26 @@ export default function WithdrawPage() {
         PersonId: context.personId,
         CardNo: context.cardNo ?? undefined,
         Amount: takeAll ? undefined : toMoneyText(values.Amount),
-        BeforeBalance: toMoneyText(before),
+        BeforeBalance: toMoneyText(dbBefore),
+        CardBalance: amounts.source === 'card' ? toMoneyText(amounts.balance) : undefined,
         Password: values.Password,
         TakeAll: takeAll,
         Remark: takeAll ? undefined : values.Remark?.trim() || undefined,
         RequestNo: requestNo,
       });
+      const nextMainBalance = result.cardAfterBalance ?? afterBalance;
       setVoucher({
         title: takeAll ? '取款凭证（取全部）' : '取款凭证',
         voucherNo: result.voucherNo,
         cardNo: result.cardNo,
         amount: result.amount,
-        beforeBalance: result.beforeBalance,
-        afterBalance: result.afterBalance,
+        beforeBalance: result.cardBeforeBalance ?? result.beforeBalance,
+        afterBalance: result.cardAfterBalance ?? result.afterBalance,
         opUser: result.opUser,
         opTime: result.opTime,
         extra: [
           ['取款方式', result.takeAll ? '取全部（Clear To 0）' : '按金额取款'],
-          ['取款后余额', `¥${toMoneyText(result.afterBalance)}`],
+          ['取款后余额', `¥${toMoneyText(result.cardAfterBalance ?? result.afterBalance)}`],
           ['补贴处理', result.subsidyCleared ? '已按帐户类别规则清空' : '未清空'],
         ],
       });
@@ -219,6 +229,12 @@ export default function WithdrawPage() {
       setPwdFailCount(0);
       setRequestNo('');
       setConfirmOpen(false);
+      // 交易成功后保留卡片口径：主账户更新为写卡后的新余额
+      setScannedCard((prev) =>
+        prev && typeof prev.mainBalance === 'number'
+          ? { ...prev, mainBalance: nextMainBalance, smallBalance: prev.smallBalance }
+          : prev,
+      );
       setRefreshToken((prev) => prev + 1);
       await loadContext({ personId: context.personId }, { keepVoucher: true });
     } catch (error) {
@@ -240,7 +256,10 @@ export default function WithdrawPage() {
           onReadCard={handleReadCard}
           loading={loading}
           activePersonId={personId}
-          onSelectPerson={(id) => loadContext({ personId: id })}
+          onSelectPerson={(id) => {
+            setScannedCard(null);
+            loadContext({ personId: id });
+          }}
           hint="取款必须校验帐户密码，密码只用于比较，不落库、不写日志"
           onScanCard={(card) => {
             if (!card.cardNo) {
@@ -248,6 +267,7 @@ export default function WithdrawPage() {
               return;
             }
             setCardNo(card.cardNo);
+            setScannedCard(card);
             loadContext({ cardNo: card.cardNo });
           }}
         />
@@ -281,7 +301,7 @@ export default function WithdrawPage() {
           <div className="fund-detail-layout">
             <div className="fund-info-column">
               <FundAccountPanel context={detail.context} />
-              <FundBalanceCards context={detail.context} />
+              <FundBalanceCards context={detail.context} amounts={amounts} />
 
               {subsidy > 0 && limits?.subsidyWillClear ? (
                 <Alert

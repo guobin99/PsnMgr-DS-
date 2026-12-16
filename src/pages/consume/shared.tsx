@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Alert, Empty, Space, Spin, Tag, Typography } from 'antd';
-import { PictureOutlined } from '@ant-design/icons';
+import { Alert, Button, Empty, Space, Spin, Tag, Tooltip, TreeSelect, Typography } from 'antd';
+import { DownOutlined, EyeInvisibleOutlined, EyeOutlined, PictureOutlined } from '@ant-design/icons';
 import { fetchWarePhotoUrl } from '@/services/consume';
+import { fetchCardDeptTree } from '@/services/card';
+import type { CardDeptNode } from '@/types/card';
 
 /** 页面标题 + 说明，十个基础资料页统一版式（与卡务 maint-header 一致的观感） */
 export function ConsumePageHeader({
@@ -62,21 +64,45 @@ export function intText(value?: number | null): string {
   return value.toLocaleString('zh-CN');
 }
 
-/** 消费模式码：与 ST_MOC.Consume_Mode 一一对应，0 记次 / 1 记份 / 2 键值 / 3 金额 */
+/** 消费模式码：与系统参数 ST_SysParam.MODE_SF 一致
+ *  0 记次 / 1 记份 / 2 键值 / 3 金额 / 4 菜谱 / 5 时长 / 6 自定义单价 / 255 餐别模式。
+ *  实际下拉选项由后端按 MODE_SF 返回（见 modeOptions / modeCapabilities）；此表仅作展示兜底。 */
 export const CONSUME_MODE_LABEL: Record<number, string> = {
   0: '记次',
   1: '记份',
   2: '键值',
   3: '金额',
+  4: '菜谱',
+  5: '时长',
+  6: '自定义单价',
+  255: '餐别模式',
 };
+
+/** MODE_SF 默认全集（参数缺失时兜底） */
+export const CONSUME_MODE_VALUES: number[] = [0, 1, 2, 3, 4, 5, 6, 255];
+
+/** 机型可用消费模式：严格对齐 CS uMocSetSF.pas fnCheckBeforePost。
+ *  4/10 → [0,1,3,6]；5/7 → [0,3,4,6]；6/9 → 除 5 外全部；1/2/3/8/11 不限制。
+ *  sfValues 为当前 MODE_SF 值集，交集后避免参数删掉的模式仍可选。 */
+export function allowedModeValues(useType?: number | null, sfValues?: number[]): number[] {
+  const values = sfValues && sfValues.length > 0 ? sfValues : CONSUME_MODE_VALUES;
+  const code = Number(useType ?? 0);
+  let rule: number[];
+  if (code === 4 || code === 10) rule = [0, 1, 3, 6];
+  else if (code === 5 || code === 7) rule = [0, 3, 4, 6];
+  else if (code === 6 || code === 9) rule = CONSUME_MODE_VALUES.filter((v) => v !== 5);
+  else rule = CONSUME_MODE_VALUES;
+  return values.filter((v) => rule.includes(v));
+}
 
 export function consumeModeText(code?: number | null): string {
   if (code === null || code === undefined) return '-';
-  return CONSUME_MODE_LABEL[code] ?? `未知(${code})`;
+  return CONSUME_MODE_LABEL[code] ?? `模式${code}`;
 }
 
 export function consumeModeTag(code?: number | null) {
-  const color = code === 2 ? 'purple' : code === 3 ? 'blue' : code === 1 ? 'cyan' : 'default';
+  const color = code === 2 ? 'purple' : code === 3 ? 'blue' : code === 1 ? 'cyan'
+    : code === 4 ? 'green' : code === 5 ? 'gold' : code === 6 ? 'geekblue' : code === 255 ? 'default' : 'default';
   return <Tag color={color}>{consumeModeText(code)}</Tag>;
 }
 
@@ -207,6 +233,116 @@ export function ConsumeHint({ items, type = 'warning' }: { items: Array<string |
             <span key={line}>{line}</span>
           ))}
         </Space>
+      }
+    />
+  );
+}
+
+type DeptTreeNode = { value: number; title: string; children?: DeptTreeNode[] };
+
+function isDeptDisabled(node: CardDeptNode): boolean {
+  return node.isDel === true || node.disabled === true;
+}
+
+/** 部门扁平表转 TreeSelect 树（与个人帐户页 buildDeptOptions 一致）。 */
+function buildDeptTree(nodes: CardDeptNode[]): DeptTreeNode[] {
+  const map = new Map<number, DeptTreeNode>();
+  nodes.forEach((node) => {
+    const name = node.deptName ?? `部门 ${node.deptId}`;
+    map.set(node.deptId, {
+      value: node.deptId,
+      title: isDeptDisabled(node) ? `${name}（已停用）` : name,
+    });
+  });
+  const roots: DeptTreeNode[] = [];
+  nodes.forEach((node) => {
+    const current = map.get(node.deptId)!;
+    const parent = node.parentId != null ? map.get(node.parentId) : null;
+    if (parent && parent !== current) {
+      (parent.children ??= []).push(current);
+    } else {
+      roots.push(current);
+    }
+  });
+  return roots;
+}
+
+/**
+ * 消费业务部门筛选：TreeSelect 选择部门，选中后回传 deptNo（部门编号）。
+ * 后端按 Dept_No LIKE 'deptNo%' 过滤，自动包含所有下级部门；不选（undefined）即全公司。
+ * 默认隐藏已停用部门，可在下拉框中勾选「显示已停用的部门」；停用部门仍可被选中以查询历史流水。
+ */
+export function ConsumeDeptSelect({
+  value,
+  onChange,
+  width = 180,
+  allowClear = true,
+}: {
+  value?: number | null;
+  onChange?: (deptId: number | null, deptNo: string | undefined) => void;
+  width?: number;
+  allowClear?: boolean;
+}) {
+  const [nodes, setNodes] = useState<CardDeptNode[]>([]);
+  const [showDisabled, setShowDisabled] = useState(false);
+  useEffect(() => {
+    fetchCardDeptTree(true)
+      .then((list) => setNodes(list ?? []))
+      .catch(() => setNodes([]));
+  }, []);
+  const disabledCount = useMemo(() => nodes.filter(isDeptDisabled).length, [nodes]);
+  // 隐藏停用部门时保留当前选中项，避免下拉框里的值显示为空
+  const visibleNodes = useMemo(
+    () => nodes.filter((node) => showDisabled || node.deptId === value || !isDeptDisabled(node)),
+    [nodes, showDisabled, value],
+  );
+  const treeData = useMemo(() => buildDeptTree(visibleNodes), [visibleNodes]);
+  const byId = useMemo(() => new Map(nodes.map((node) => [node.deptId, node])), [nodes]);
+  const handleChange = (next: number | null) => {
+    const deptNo = next != null ? (byId.get(next)?.deptNo ?? undefined) : undefined;
+    onChange?.(next, deptNo);
+  };
+  return (
+    <TreeSelect
+      allowClear={allowClear}
+      showSearch
+      style={{ width }}
+      placeholder="全部部门（含下级）"
+      value={value ?? undefined}
+      onChange={handleChange}
+      treeData={treeData}
+      treeNodeFilterProp="title"
+      dropdownStyle={{ maxHeight: 400, overflow: 'auto' }}
+      className="consume-dept-select"
+      suffixIcon={
+        <>
+          <Tooltip
+            title={
+              disabledCount === 0
+                ? '暂无已停用部门'
+                : showDisabled
+                  ? `已显示 ${disabledCount} 个停用部门，点击隐藏`
+                  : `已隐藏 ${disabledCount} 个停用部门，点击显示`
+            }
+          >
+            {/* 箭头容器默认 pointer-events:none，包一层 span 恢复按钮点击 */}
+            <span
+              style={{ display: 'inline-flex', pointerEvents: 'auto' }}
+              onMouseDown={(event) => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <Button
+                type={showDisabled ? 'link' : 'text'}
+                size="small"
+                aria-label={showDisabled ? '隐藏已停用的部门' : '显示已停用的部门'}
+                disabled={disabledCount === 0}
+                icon={showDisabled ? <EyeOutlined /> : <EyeInvisibleOutlined />}
+                onClick={() => setShowDisabled((prev) => !prev)}
+              />
+            </span>
+          </Tooltip>
+          <DownOutlined />
+        </>
       }
     />
   );

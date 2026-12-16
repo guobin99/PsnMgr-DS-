@@ -15,6 +15,36 @@ import ReadCardButton from '@/components/CardReader/ReadCardButton';
 
 /* ---------------- 金额 ---------------- */
 
+/**
+ * 资金页面展示用余额：IC 卡读卡成功后一律取卡片实读值，ID 卡/未读卡时取数据库值。
+ * 注意：这是“界面展示口径”，记账仍由服务端按库内 Card_Balance 校验。
+ */
+export interface FundDisplayAmounts {
+  balance: number;
+  smallBalance: number;
+  subsidyFund: number;
+  icBalance: number;
+  source: 'card' | 'db';
+}
+
+export function fundDisplayAmounts(
+  context?: CardFundContext | null,
+  scannedCard?: IcCardInfo | null,
+): FundDisplayAmounts {
+  const isIc = `${context?.typeNo ?? ''}${context?.infoCardType ?? ''}`.toUpperCase().includes('IC');
+  const fromCard = isIc && typeof scannedCard?.mainBalance === 'number';
+  return {
+    balance: fromCard ? Number(scannedCard!.mainBalance) : Number(context?.balance ?? 0),
+    smallBalance:
+      fromCard && typeof scannedCard?.smallBalance === 'number'
+        ? Number(scannedCard!.smallBalance)
+        : Number(context?.smallBalance ?? 0),
+    subsidyFund: Number(context?.subsidyFund ?? 0),
+    icBalance: fromCard ? Number(scannedCard!.mainBalance) : Number(context?.icBalance ?? 0),
+    source: fromCard ? 'card' : 'db',
+  };
+}
+
 /** 金额转十进制字符串：接口一律按字符串提交，最多两位小数 */
 export function toMoneyText(value?: number | string | null): string {
   if (value === null || value === undefined || value === '') return '';
@@ -199,6 +229,8 @@ interface FundPersonAsideProps {
   hint?: ReactNode;
   /** 读卡器（USB HID）读到卡片后的回调，带上卡内数据供页面比对 */
   onScanCard?: (card: IcCardInfo) => void;
+  /** 是否显示“卡内与库内余额不一致”弹窗，仅余额校准页传 true */
+  checkBalanceMismatch?: boolean;
 }
 
 /**
@@ -217,6 +249,7 @@ export function FundPersonAside({
   onSelectPerson,
   hint,
   onScanCard,
+  checkBalanceMismatch = false,
 }: FundPersonAsideProps) {
   const [keyword, setKeyword] = useState('');
   const [personScope, setPersonScope] = useState<'active' | 'all'>('active');
@@ -299,6 +332,7 @@ export function FundPersonAside({
             variant="icon"
             type="text"
             text="读卡"
+            checkBalanceMismatch={checkBalanceMismatch}
             title="用本机读卡器读取卡片，读出后直接带出账户；右侧齿轮打开读卡器诊断（可做原始帧测试）"
             onCardRead={(card) => {
               if (!card.cardNo) return;
@@ -434,11 +468,18 @@ export function FundAccountPanel({ context }: { context: CardFundContext }) {
 }
 
 /** 余额区：主账户作为核心指标，其余余额并列展示 */
-export function FundBalanceCards({ context }: { context: CardFundContext }) {
+export function FundBalanceCards({
+  context,
+  amounts,
+}: {
+  context: CardFundContext;
+  amounts?: FundDisplayAmounts;
+}) {
+  const view = amounts ?? fundDisplayAmounts(context);
   const items = [
-    { label: '小账户余额', value: context.smallBalance, hint: '以终端回传为准' },
-    { label: '补贴余额', value: context.subsidyFund, hint: '按账户类别规则处理' },
-    { label: 'IC 卡内余额', value: context.icBalance, hint: '与主账户同步' },
+    { label: '小账户余额', value: view.smallBalance, hint: view.source === 'card' ? '卡片实读' : '以终端回传为准' },
+    { label: '补贴余额', value: view.subsidyFund, hint: '按账户类别规则处理' },
+    { label: 'IC 卡内余额', value: view.icBalance, hint: view.source === 'card' ? '卡片主账户实读' : '与主账户同步' },
   ];
   return (
     <section className="fund-balance-hero" aria-label="账户余额">
@@ -446,9 +487,9 @@ export function FundBalanceCards({ context }: { context: CardFundContext }) {
         <span>主账户余额</span>
         <strong>
           <small>¥</small>
-          {money(context.balance)}
+          {money(view.balance)}
         </strong>
-        <em>办理前请与持卡人核对余额</em>
+        <em>{view.source === 'card' ? '卡片实读，办理前请与持卡人核对' : '办理前请与持卡人核对余额'}</em>
       </div>
       <div className="fund-balance-secondary">
         {items.map((item) => (

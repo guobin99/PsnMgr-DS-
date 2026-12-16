@@ -24,6 +24,8 @@ import type { ColumnsType } from 'antd/es/table';
 import { CheckOutlined, CloseOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { usePermission } from '@/hooks/usePermission';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
+import WriteCardButton from '@/components/CardReader/WriteCardButton';
 import type {
   ConsumeExceptItem,
   ConsumeReversalDetail,
@@ -79,7 +81,7 @@ const REASON_TYPES = [
 ];
 
 export default function ConsumeReversalPage() {
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const { has } = usePermission();
   const canApply = has('consume:reversal:create');
   const canApprove = has('consume:reversal:approve');
@@ -125,6 +127,14 @@ export default function ConsumeReversalPage() {
   const [decideTarget, setDecideTarget] = useState<ConsumeReversalRow | null>(null);
   const [decideForm] = Form.useForm<{ approved: boolean; approveRemark?: string }>();
   const [decideSaving, setDecideSaving] = useState(false);
+
+  // 执行冲正 + IC 卡物理写卡
+  const [executeTarget, setExecuteTarget] = useState<ConsumeReversalRow | null>(null);
+  const [executeDetail, setExecuteDetail] = useState<ConsumeReversalDetail | null>(null);
+  const [executeLoading, setExecuteLoading] = useState(false);
+  const [executing, setExecuting] = useState(false);
+  const [writeCardNo, setWriteCardNo] = useState<string>('');
+  const [cardWritten, setCardWritten] = useState(false);
 
   const exceptQuery = useMemo(
     () => ({
@@ -269,23 +279,45 @@ export default function ConsumeReversalPage() {
     }
   };
 
-  const doExecute = (row: ConsumeReversalRow) => {
-    modal.confirm({
-      title: '执行冲正',
-      content: `将为流水 ${row.sourceId} 写一条负数冲销流水并回退 ${money(row.fund)} 元余额。执行后不可撤销，是否继续？`,
-      okText: '确认执行',
-      okButtonProps: { danger: true },
-      onOk: async () => {
-        try {
-          const data = await executeReversalOrder(row.reversalNo);
-          message.success(data.message ?? '冲正完成');
-          void loadOrders();
-          if (detailOpen) void openDetail(row);
-        } catch (error) {
-          message.error((error as Error).message);
-        }
-      },
-    });
+  const doExecute = async (row: ConsumeReversalRow) => {
+    // 先拉详情取写卡信息（退款后余额、真实卡号、是否要求写卡）
+    setExecuteTarget(row);
+    setExecuteDetail(null);
+    setWriteCardNo('');
+    setCardWritten(false);
+    setExecuteLoading(true);
+    try {
+      setExecuteDetail(await fetchReversalOrder(row.reversalNo));
+    } catch (error) {
+      message.error((error as Error).message);
+      setExecuteTarget(null);
+    } finally {
+      setExecuteLoading(false);
+    }
+  };
+
+  const confirmExecute = async () => {
+    if (!executeTarget) return;
+    if (executeDetail?.requireCardWrite && !cardWritten) {
+      message.warning('IC 卡需先写卡，请放卡写入退款后余额再执行');
+      return;
+    }
+    setExecuting(true);
+    try {
+      const data = await executeReversalOrder(executeTarget.reversalNo, {
+        cardWritten,
+        writeCardNo: cardWritten ? writeCardNo : undefined,
+      });
+      message.success(data.message ?? '冲正完成');
+      setExecuteTarget(null);
+      setExecuteDetail(null);
+      void loadOrders();
+      if (detailOpen) void openDetail(executeTarget);
+    } catch (error) {
+      message.error((error as Error).message);
+    } finally {
+      setExecuting(false);
+    }
   };
 
   const exceptColumns: ColumnsType<ConsumeExceptItem> = [
@@ -785,6 +817,82 @@ export default function ConsumeReversalPage() {
           <ConsumeEmpty text={detailLoading ? '加载中…' : '暂无数据'} />
         )}
       </Drawer>
+
+      <Modal
+        open={Boolean(executeTarget)}
+        title={executeTarget ? `执行冲正 · 冲正单 ${executeTarget.reversalNo}` : '执行冲正'}
+        okText="确认执行"
+        cancelText="取消"
+        confirmLoading={executeLoading || executing}
+        okButtonProps={{
+          danger: true,
+          disabled: !executeDetail || executeLoading || Boolean(executeDetail?.requireCardWrite && !cardWritten),
+        }}
+        onOk={() => void confirmExecute()}
+        onCancel={() => {
+          setExecuteTarget(null);
+          setExecuteDetail(null);
+        }}
+        destroyOnHidden
+      >
+        {executeTarget ? (
+          <>
+            <Alert
+              type="warning"
+              showIcon
+              message={`将为流水 ${executeTarget.sourceId} 写一条负数冲销流水并回退 ${money(executeTarget.fund)} 元余额。执行后不可撤销。`}
+            />
+            {executeDetail?.requireCardWrite ? (
+              <>
+                <Alert
+                  type="info"
+                  showIcon
+                  style={{ marginTop: 10 }}
+                  message="IC 卡冲正：请先把卡放到读卡器上读卡，再将退款后的余额写入卡内，写卡成功后才能执行"
+                />
+                <div style={{ marginTop: 10, padding: 10, border: '1px dashed var(--ant-color-border)', borderRadius: 6 }}>
+                  <Space wrap size={8} align="center">
+                    <ReadCardButton
+                      variant="button"
+                      size="small"
+                      text="读取卡号"
+                      title="用本机读卡器读取该人员卡片的真实卡号（写卡防错校验用）"
+                      onCardNoRead={(result) => {
+                        if (!result.cardNo) return;
+                        setWriteCardNo(result.cardNo);
+                        setCardWritten(false);
+                      }}
+                    />
+                    <span style={{ color: 'var(--ant-color-text-secondary)', fontSize: 12 }}>
+                      {writeCardNo ? `已读到卡号 ${writeCardNo}` : '尚未读卡'}
+                    </span>
+                  </Space>
+                  <div style={{ marginTop: 8 }}>
+                    <WriteCardButton
+                      scene="REVERSAL"
+                      personId={executeTarget.personId}
+                      requestNo={executeTarget.reversalNo}
+                      expectCardNo={writeCardNo || executeDetail.cardNoFull || undefined}
+                      text={`写入卡内余额 ¥${money(executeDetail.writeBalance ?? 0)}`}
+                      tooltip="把退款后的主账户余额写入卡片（与充值同口径，写后回读校验），成功后才可执行冲正"
+                      disabled={!writeCardNo}
+                      payload={() => ({ mainBalance: executeDetail.writeBalance ?? 0 })}
+                      onWritten={(result) => {
+                        setWriteCardNo(result.card?.cardNo || writeCardNo);
+                        setCardWritten(true);
+                      }}
+                    />
+                  </div>
+                  {cardWritten ? (
+                    <div style={{ marginTop: 6, color: '#3f8600', fontSize: 12 }}>✓ 已写卡并通过回读校验</div>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
+            {executeLoading ? <div style={{ marginTop: 12 }}>正在加载冲正单信息…</div> : null}
+          </>
+        ) : null}
+      </Modal>
     </div>
   );
 }

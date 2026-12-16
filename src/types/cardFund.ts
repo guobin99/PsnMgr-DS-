@@ -107,6 +107,8 @@ export interface CardRechargePayload {
   SmallAmount?: string;
   /** 界面展示的主账户余额，服务端核对不一致返回 40923 */
   BeforeBalance?: string;
+  /** 卡片实读主账户余额（IC 卡读卡成功才传）；流水 Card_Balance 与 ST_Card.IC_Balance 按此计算 */
+  CardBalance?: string;
   ClearSubsidy?: boolean;
   VoucherNo?: string;
   Remark?: string;
@@ -123,6 +125,9 @@ export interface CardRechargeResult {
   smallTransfer?: number | null;
   beforeBalance?: number | null;
   afterBalance?: number | null;
+  /** 卡片口径的操作前/后余额（IC 卡实读值；ID 卡/未读卡不返回） */
+  cardBeforeBalance?: number | null;
+  cardAfterBalance?: number | null;
   smallBalance?: number | null;
   subsidyCleared?: boolean;
   opUser?: string | null;
@@ -157,6 +162,8 @@ export interface CardWithdrawPayload {
   CardNo?: string;
   Amount?: string;
   BeforeBalance?: string;
+  /** 卡片实读主账户余额（IC 卡读卡成功才传）；流水 Card_Balance 与 ST_Card.IC_Balance 按此计算 */
+  CardBalance?: string;
   Password?: string;
   TakeAll?: boolean;
   Remark?: string;
@@ -172,6 +179,9 @@ export interface CardWithdrawResult {
   amount?: number | null;
   beforeBalance?: number | null;
   afterBalance?: number | null;
+  /** 卡片口径的操作前/后余额（IC 卡实读值；ID 卡/未读卡不返回） */
+  cardBeforeBalance?: number | null;
+  cardAfterBalance?: number | null;
   takeAll?: boolean;
   subsidyCleared?: boolean;
   opUser?: string | null;
@@ -217,6 +227,8 @@ export interface CardTransferPayload {
   CardNo?: string;
   Amount: string;
   BeforeBalance?: string;
+  /** 卡片实读主账户余额（IC 卡读卡成功才传）；流水 Card_Balance 与 ST_Card.IC_Balance 按此计算 */
+  CardBalance?: string;
   Password?: string;
   Remark?: string;
   RequestNo?: string;
@@ -231,6 +243,9 @@ export interface CardTransferResult {
   amount?: number | null;
   beforeBalance?: number | null;
   afterBalance?: number | null;
+  /** 卡片口径的操作前/后余额（IC 卡实读值；ID 卡/未读卡不返回） */
+  cardBeforeBalance?: number | null;
+  cardAfterBalance?: number | null;
   smallBalance?: number | null;
   smallBalanceAfter?: number | null;
   subsidyCleared?: boolean;

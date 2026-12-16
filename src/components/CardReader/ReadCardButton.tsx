@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { App, Button, Modal, Space, Tooltip, Typography } from 'antd';
 import { ApiOutlined, CreditCardOutlined, SettingOutlined } from '@ant-design/icons';
 import { useCardReader } from '@/hooks/useCardReader';
@@ -52,6 +53,8 @@ export interface ReadCardButtonProps {
   size?: 'small' | 'middle' | 'large';
   type?: 'default' | 'primary' | 'link' | 'text' | 'dashed';
   title?: string;
+  /** 仅在余额校准页显示“卡内与库内余额不一致”弹窗；默认不显示 */
+  checkBalanceMismatch?: boolean;
 }
 
 const GUIDE_KEY = 'psnmgr.cardReader.guide.dismissed';
@@ -76,8 +79,10 @@ export default function ReadCardButton({
   size = 'middle',
   type = 'default',
   title,
+  checkBalanceMismatch = false,
 }: ReadCardButtonProps) {
   const { message, modal } = App.useApp();
+  const navigate = useNavigate();
   const { reader, status, device, supported, config } = useCardReader();
   const [loading, setLoading] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
@@ -198,13 +203,30 @@ export default function ReadCardButton({
       message.warning(`卡内卡号 ${card.cardNo} 在系统中没有登记（可能是空白卡或未发卡的卡）`);
       return;
     }
+    // 该弹窗只在余额校准页出现；其他资金业务页读卡不再打断操作
+    if (!checkBalanceMismatch) return;
     const dbBalance = Number(info.balance ?? 0);
     const icBalance = Number(card.mainBalance ?? 0);
-    if (info.isIcCard && Math.abs(dbBalance - icBalance) > 0.009) {
-      message.warning(
-        `卡内余额 ¥${icBalance.toFixed(2)} 与库内余额 ¥${dbBalance.toFixed(2)} 不一致，请先核对再办理业务`,
-        6,
-      );
+    const arrears = Number(info.arrearsFund ?? 0);
+    // 挂账豁免：存在未结清挂账且「卡内 + 挂账 == 库内」时视为已校准，不告警
+    const alreadyAdjusted = arrears > 0 && Math.abs(icBalance + arrears - dbBalance) <= 0.01;
+    if (info.isIcCard && Math.abs(dbBalance - icBalance) > 0.009 && !alreadyAdjusted) {
+      modal.confirm({
+        title: '卡内与库内余额不一致',
+        content: (
+          <div style={{ lineHeight: 1.9 }}>
+            <div>卡内余额 ¥{icBalance.toFixed(2)} 与库内余额 ¥{dbBalance.toFixed(2)} 不一致，请先核对再办理业务。</div>
+            {arrears > 0 ? (
+              <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+                该卡有未结清挂账 ¥{arrears.toFixed(2)}，如为校准后的挂账态可忽略本提示。
+              </Typography.Paragraph>
+            ) : null}
+          </div>
+        ),
+        okText: '去余额校准',
+        cancelText: '稍后处理',
+        onOk: () => navigate('/card/balance-adjust'),
+      });
     }
   };
 

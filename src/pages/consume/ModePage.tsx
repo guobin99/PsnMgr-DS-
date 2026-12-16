@@ -409,6 +409,10 @@ export default function ConsumeMocModePage() {
                       { value: 1, label: '记份', hint: '' },
                       { value: 2, label: '键值', hint: '' },
                       { value: 3, label: '金额', hint: '' },
+                      { value: 4, label: '菜谱', hint: '' },
+                      { value: 5, label: '时长', hint: '' },
+                      { value: 6, label: '自定义单价', hint: '' },
+                      { value: 255, label: '餐别模式', hint: '' },
                     ]
                 ).map((item) => ({
                   value: item.value,

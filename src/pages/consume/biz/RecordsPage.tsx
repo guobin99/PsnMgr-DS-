@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { DownloadOutlined, ProfileOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { usePermission } from '@/hooks/usePermission';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
 import type { ConsumeFlowDetailRow, ConsumeFlowRow, ConsumeFlowSummary, ConsumeTraceRow } from '@/types/consume-biz';
 import {
   exportConsumeRecords,
@@ -12,8 +13,10 @@ import {
   fetchConsumeSummary,
   fetchConsumeTraces,
 } from '@/services/consume-biz';
+import { fetchConsumeModeOptions } from '@/services/consume';
 import {
   CONSUME_MODE_LABEL,
+  ConsumeDeptSelect,
   ConsumeEmpty,
   ConsumePageHeader,
   formatTime,
@@ -27,16 +30,18 @@ import {
  *
  * 全程只读：任何更正都走纠错（900222）或冲正（900225），本页不出现写操作。
  * 汇总条由后端按同一 where 计算，保证与列表口径一致；流水的“来源”看 BS_Biz_Type，
- * NULL 表示终端写入，1/2/3/4 分别是纠错冲销/补录/导入/冲正。
+ * Data_Type 按 CS 权威语义（uSession.pas / uCorrectConsume.pas / uSFConsumeRpt.pas）：
+ * 0正常消费 / 1手工补消费 / 2硬件纠错 / 3软件纠错 / 4纠错后消费 / 5假写卡 / 7未结算时长。
+ * 业务来源（纠错冲销/补录/导入/冲正）单独看 BS_Biz_Type 的“来源”列，不与 Data_Type 混用。
  */
 const DATA_TYPE_LABEL: Record<number, string> = {
   0: '正常消费',
-  1: '纠错',
-  2: '纠错/补消费',
-  3: '纠错冲销',
-  4: '补消费',
-  8: '假写卡',
-  13: '纠错假写卡',
+  1: '手工补消费',
+  2: '硬件纠错',
+  3: '软件纠错',
+  4: '纠错后消费',
+  5: '假写卡',
+  7: '未结算时长',
 };
 
 const BIZ_TYPE_LABEL: Record<number, string> = {
@@ -48,7 +53,13 @@ const BIZ_TYPE_LABEL: Record<number, string> = {
 
 function dataTypeTag(value?: number | null) {
   const code = value ?? 0;
-  const color = code === 0 ? 'default' : code === 3 || code === 1 ? 'red' : code === 4 || code === 8 ? 'blue' : 'orange';
+  // 纠错类(2硬件/3软件)红、补消费类(1手工补/4纠错后)蓝、假写卡(5)橙、未结算时长(7)紫、正常(0)灰
+  const color = code === 0 ? 'default'
+    : code === 2 || code === 3 ? 'red'
+    : code === 1 || code === 4 ? 'blue'
+    : code === 5 ? 'orange'
+    : code === 7 ? 'purple'
+    : 'orange';
   return <Tag color={color}>{DATA_TYPE_LABEL[code] ?? `类型${code}`}</Tag>;
 }
 
@@ -61,6 +72,8 @@ type Filters = {
   range: [Dayjs, Dayjs] | null;
   timeMode: 'consume' | 'download';
   keyword: string;
+  deptId: number | null;
+  deptNo: string | undefined;
   mocNo: string;
   repastNo: string;
   consumeMode?: number;
@@ -75,6 +88,8 @@ function defaultFilters(): Filters {
     range: [dayjs().startOf('day'), dayjs().endOf('day')],
     timeMode: 'consume',
     keyword: '',
+    deptId: null,
+    deptNo: undefined,
     mocNo: '',
     repastNo: '',
   };
@@ -93,6 +108,8 @@ export default function ConsumeRecordsPage() {
   const [pageSize, setPageSize] = useState(50);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
+  // 消费模式选项与文案取自系统参数 MODE_SF
+  const [modeOptions, setModeOptions] = useState<Array<{ value: number; label: string }>>([]);
 
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailRow, setDetailRow] = useState<ConsumeFlowRow | null>(null);
@@ -106,6 +123,7 @@ export default function ConsumeRecordsPage() {
       endTime: filters.range?.[1]?.format('YYYY-MM-DD HH:mm:ss'),
       timeMode: filters.timeMode,
       keyword: filters.keyword.trim() || undefined,
+      deptNo: filters.deptNo,
       mocNo: filters.mocNo.trim() || undefined,
       repastNo: filters.repastNo.trim() || undefined,
       consumeMode: filters.consumeMode,
@@ -148,6 +166,17 @@ export default function ConsumeRecordsPage() {
     // 首次进入与筛选条件变化时回到第一页
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
+
+  useEffect(() => {
+    fetchConsumeModeOptions()
+      .then((result) => setModeOptions(result.options ?? []))
+      .catch(() => setModeOptions([]));
+  }, []);
+
+  const modeLabel = useCallback(
+    (value?: number | null) => modeOptions.find((item) => item.value === Number(value))?.label ?? consumeModeText(value),
+    [modeOptions],
+  );
 
   const openDetail = async (row: ConsumeFlowRow) => {
     setDetailRow(row);
@@ -207,7 +236,7 @@ export default function ConsumeRecordsPage() {
     {
       title: '模式',
       width: 80,
-      render: (_, row) => <Tag>{consumeModeText(row.consumeMode)}</Tag>,
+      render: (_, row) => <Tag>{modeLabel(row.consumeMode)}</Tag>,
     },
     {
       title: '金额',
@@ -246,7 +275,7 @@ export default function ConsumeRecordsPage() {
         title="消费流水"
         description={
           '查询终端与 BS 写入的全部消费流水：按时间、人员、机号、餐别、金额与类型过滤\n' +
-          '流水只读；纠错冲销（类型 3）与补录（类型 4）通过“来源”列区分，终端写入的来源为空'
+          '流水只读；“类型”列为 CS 权威语义（1手工补消费/2硬件纠错/3软件纠错/4纠错后消费/5假写卡/7未结算时长），“来源”列区分 BS 业务（补录/导入/冲正），终端写入的来源为空'
         }
         extra={
           <Space>
@@ -292,6 +321,25 @@ export default function ConsumeRecordsPage() {
             value={filters.keyword}
             onChange={(event) => setFilters((prev) => ({ ...prev, keyword: event.target.value }))}
             onPressEnter={() => void load(1)}
+            suffix={
+              <ReadCardButton
+                variant="icon"
+                size="small"
+                type="text"
+                withDiagnostics={false}
+                text="读卡"
+                title="用本机读卡器读取卡号后自动填入查询条件"
+                onCardNoRead={(result) => {
+                  if (!result.cardNo) return;
+                  // 只改关键词：下面的 useEffect([query]) 会自动按新卡号重新查询，避免旧闭包重复请求
+                  setFilters((prev) => ({ ...prev, keyword: result.cardNo }));
+                }}
+              />
+            }
+          />
+          <ConsumeDeptSelect
+            value={filters.deptId}
+            onChange={(deptId, deptNo) => setFilters((prev) => ({ ...prev, deptId, deptNo }))}
           />
           <Input
             allowClear
@@ -313,7 +361,9 @@ export default function ConsumeRecordsPage() {
             placeholder="消费模式"
             value={filters.consumeMode}
             onChange={(value) => setFilters((prev) => ({ ...prev, consumeMode: value }))}
-            options={Object.entries(CONSUME_MODE_LABEL).map(([value, label]) => ({ value: Number(value), label }))}
+            options={modeOptions.length > 0
+              ? modeOptions
+              : Object.entries(CONSUME_MODE_LABEL).map(([value, label]) => ({ value: Number(value), label }))}
           />
           <Select
             allowClear
@@ -396,7 +446,7 @@ export default function ConsumeRecordsPage() {
               <Descriptions.Item label="消费金额">{money(detailRow.consumeFund)}</Descriptions.Item>
               <Descriptions.Item label="卡余额">{money(detailRow.cardBalance)}</Descriptions.Item>
               <Descriptions.Item label="小账户">{money(detailRow.smallAccount ?? 0)}</Descriptions.Item>
-              <Descriptions.Item label="消费模式">{consumeModeText(detailRow.consumeMode)}</Descriptions.Item>
+              <Descriptions.Item label="消费模式">{modeLabel(detailRow.consumeMode)}</Descriptions.Item>
               <Descriptions.Item label="份数/时长">
                 {detailRow.consumeCopy ?? '-'} / {detailRow.consumeTimeLen ?? '-'}
               </Descriptions.Item>
@@ -421,7 +471,7 @@ export default function ConsumeRecordsPage() {
                       loading={detailLoading}
                       dataSource={details}
                       pagination={false}
-                      locale={{ emptyText: <ConsumeEmpty text="该笔流水没有明细（记次/金额模式不写明细）" /> }}
+                      locale={{ emptyText: <ConsumeEmpty text="该笔流水没有菜品消费（主表无菜品且无子表明细）" /> }}
                       columns={[
                         { title: '商品编号', dataIndex: 'wareNo', width: 120 },
                         { title: '名称', dataIndex: 'wareName' },
@@ -432,7 +482,7 @@ export default function ConsumeRecordsPage() {
                           title: '来源',
                           dataIndex: 'rowType',
                           width: 100,
-                          render: (v?: number | null) => <Tag>{v === 2 ? 'BS 补录' : '终端'}</Tag>,
+                          render: (v?: number | null) => <Tag>{v === 2 ? 'BS 补录' : v === -1 ? '主表菜品' : '终端'}</Tag>,
                         },
                       ]}
                     />

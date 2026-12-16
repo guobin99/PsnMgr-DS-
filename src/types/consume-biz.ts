@@ -147,6 +147,13 @@ export interface ConsumeCorrectionPreview {
   balanceAfter: number;
   dbBalance: number;
   icBalance?: number | null;
+  /** IC 卡物理写卡：真实卡号仅用于 expectCardNo 校验，界面显示脱敏的 cardNo */
+  cardNoFull?: string | null;
+  /** 是否要求先写物理卡（IC 卡且参数开启） */
+  requireCardWrite?: boolean;
+  isIcCard?: boolean;
+  /** 写卡应写入的卡内余额（退款后） */
+  writeBalance?: number;
   reasonTypes: Array<{ value: number; label: string }>;
   confirmToken: string;
   expireMinutes: number;
@@ -157,6 +164,10 @@ export interface ConsumeCorrectionRequest {
   reasonType?: number;
   reason?: string;
   confirmToken?: string;
+  /** IC 卡已写物理卡 */
+  cardWritten?: boolean;
+  /** 写卡时读到的真实卡号（防拿错卡） */
+  writeCardNo?: string;
 }
 
 /** 纠错结果：冲销记录 + 被纠错的原流水 + 留痕（文档 5.6 的“结果可回溯”） */
@@ -188,6 +199,8 @@ export interface ConsumeManualPersonRow {
   cardBalance: number;
   smallBalance?: number | null;
   cardState?: number | null;
+  /** 是否 IC 卡（IC 卡补消费/撤销强制写卡） */
+  isIcCard?: boolean;
 }
 
 export interface ConsumeManualRepastRow {
@@ -244,23 +257,62 @@ export interface ConsumeManualRequest {
   reasonType?: number;
   reason?: string;
   duplicateConfirmed?: boolean;
+  /** IC 卡已写物理卡（手工补消费 IC 卡强制写卡） */
+  cardWritten?: boolean;
+  /** 写卡时读到的真实卡号（防拿错卡） */
+  writeCardNo?: string;
 }
 
 export interface ConsumeManualPreview {
+  personId?: number;
   personNo?: string | null;
   personName?: string | null;
   cardNo?: string | null;
+  /** 真实卡号：仅用于写卡 expectCardNo 校验，界面显示脱敏的 cardNo */
+  cardNoFull?: string | null;
+  isIcCard?: boolean;
+  /** 是否强制先写物理卡：手工补消费只要 IC 卡即为 true */
+  requireCardWrite?: boolean;
+  icBalance?: number | null;
+  /** 写卡应写入的卡内余额（补记后） */
+  writeBalance?: number;
   cardBalance: number;
   balanceAfter: number;
   fund: number;
   smallDeduct: number;
   mocLimit: number;
+  /** 实际生效的餐别编号（未选餐别时为按当前时段取的默认餐别） */
+  repastNo?: string | null;
   repastName?: string | null;
   wareName?: string | null;
   belowWarn: boolean;
   warnBalance: number;
   duplicate: boolean;
   duplicateHint?: string | null;
+}
+
+/** 撤销补录预览（IC 卡撤销同样强制写卡） */
+export interface ConsumeManualRevokePreview {
+  idKey: number;
+  personId?: number;
+  personNo?: string | null;
+  personName?: string | null;
+  cardNo?: string | null;
+  cardNoFull?: string | null;
+  consumeTime?: string | null;
+  consumeFund: number;
+  refundFund: number;
+  cardBalance: number;
+  balanceAfter: number;
+  isIcCard?: boolean;
+  requireCardWrite?: boolean;
+  icBalance?: number | null;
+  writeBalance?: number;
+}
+
+export interface ConsumeManualRevokeRequest {
+  cardWritten?: boolean;
+  writeCardNo?: string;
 }
 
 export interface ConsumeManualRecordRow {
@@ -473,7 +525,19 @@ export interface ConsumeReversalDetail {
   executable: boolean;
   canApprove: boolean;
   threshold: number;
+  /** IC 卡物理写卡（真实卡号仅用于 expectCardNo 校验） */
+  cardNoFull?: string | null;
+  requireCardWrite?: boolean;
+  isIcCard?: boolean;
+  /** 写卡应写入的卡内余额（退款后） */
+  writeBalance?: number;
   timeline: Array<{ key: string; text: string; user?: string | null; time?: string | null; done: boolean }>;
+}
+
+/** 执行冲正的写卡凭据（可选，兼容旧的空 body 调用） */
+export interface ConsumeReversalExecuteRequest {
+  cardWritten?: boolean;
+  writeCardNo?: string;
 }
 
 export interface ConsumeReversalActionResult {

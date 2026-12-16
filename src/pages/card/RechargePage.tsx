@@ -10,6 +10,7 @@ import {
   submitRecharge,
 } from '@/services/cardFund';
 import type { CardRechargeContext, CardRechargeResult } from '@/types/cardFund';
+import type { IcCardInfo } from '@/services/cardReader';
 import { newRequestNo as makeRequestNo, cardStateText } from './accountShared';
 import {
   FundAccountPanel,
@@ -20,6 +21,7 @@ import {
   FundQuickAmounts,
   FundRecordSection,
   FundVoucherPanel,
+  fundDisplayAmounts,
   amountRule,
   toMoneyText,
   type VoucherData,
@@ -55,6 +57,7 @@ export default function RechargePage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState<RechargeFormValues | null>(null);
   const [tailInput, setTailInput] = useState('');
+  const [scannedCard, setScannedCard] = useState<IcCardInfo | null>(null);
 
   const amount = Form.useWatch('Amount', form);
   const smallAmount = Form.useWatch('SmallAmount', form);
@@ -62,8 +65,10 @@ export default function RechargePage() {
 
   const context = detail?.context;
   const limits = detail?.limits;
-  const before = context?.balance ?? 0;
-  const smallBefore = context?.smallBalance ?? 0;
+  const amounts = fundDisplayAmounts(context, scannedCard);
+  const dbBefore = context?.balance ?? 0;
+  const before = amounts.balance;
+  const smallBefore = amounts.smallBalance;
   const smallMax = limits?.smallAccountMax ?? 0;
   const netAmount = (Number(amount) || 0) - (transferToSmall ? Number(smallAmount) || 0 : 0);
   const afterBalance = before + netAmount;
@@ -104,6 +109,7 @@ export default function RechargePage() {
   );
 
   const handleReadCard = (value?: string) => {
+    setScannedCard(null);
     const text = (value ?? cardNo).trim();
     if (!text && !personId) {
       message.warning('请输入卡号或从左侧选择人员');
@@ -115,6 +121,7 @@ export default function RechargePage() {
   /** 清空当前账户，回到未读取状态 */
   const handleReset = () => {
     setDetail(null);
+    setScannedCard(null);
     setPersonId(undefined);
     setCardNo('');
     setVoucher(null);
@@ -157,19 +164,21 @@ export default function RechargePage() {
         CardNo: context.cardNo ?? undefined,
         Amount: toMoneyText(pending.Amount),
         SmallAmount: pending.TransferToSmall ? toMoneyText(pending.SmallAmount) : undefined,
-        BeforeBalance: toMoneyText(before),
+        BeforeBalance: toMoneyText(dbBefore),
+        CardBalance: amounts.source === 'card' ? toMoneyText(amounts.balance) : undefined,
         ClearSubsidy: pending.ClearSubsidy !== false,
         Remark: pending.Remark?.trim() || undefined,
         RequestNo: requestNo,
         CardWritten: pending.CardWritten === true,
       });
+      const nextMainBalance = result.cardAfterBalance ?? afterBalance;
       setVoucher({
         title: '充值凭证',
         voucherNo: result.voucherNo,
         cardNo: result.cardNo,
         amount: result.amount,
-        beforeBalance: result.beforeBalance,
-        afterBalance: result.afterBalance,
+        beforeBalance: result.cardBeforeBalance ?? result.beforeBalance,
+        afterBalance: result.cardAfterBalance ?? result.afterBalance,
         opUser: result.opUser,
         opTime: result.opTime,
         extra: [
@@ -182,6 +191,16 @@ export default function RechargePage() {
       setRequestNo('');
       setConfirmOpen(false);
       setPending(null);
+      // 交易成功后不丢弃卡片口径：把读卡快照更新为本次写卡后的新余额
+      setScannedCard((prev) =>
+        prev && typeof prev.mainBalance === 'number'
+          ? {
+              ...prev,
+              mainBalance: nextMainBalance,
+              smallBalance: smallBefore + (transferToSmall ? Number(smallAmount) || 0 : 0),
+            }
+          : prev,
+      );
       setRefreshToken((prev) => prev + 1);
       await loadContext({ personId: context.personId }, { keepVoucher: true });
     } catch (error) {
@@ -200,7 +219,10 @@ export default function RechargePage() {
           onReadCard={handleReadCard}
           loading={loading}
           activePersonId={personId}
-          onSelectPerson={(id) => loadContext({ personId: id })}
+          onSelectPerson={(id) => {
+            setScannedCard(null);
+            loadContext({ personId: id });
+          }}
           hint="读卡成功后人员选择被锁定，防止读卡与人员错配"
           onScanCard={(card) => {
             if (!card.cardNo) {
@@ -208,6 +230,7 @@ export default function RechargePage() {
               return;
             }
             setCardNo(card.cardNo);
+            setScannedCard(card);
             loadContext({ cardNo: card.cardNo });
           }}
         />
@@ -241,7 +264,7 @@ export default function RechargePage() {
           <div className="fund-detail-layout">
             <div className="fund-info-column">
               <FundAccountPanel context={detail.context} />
-              <FundBalanceCards context={detail.context} />
+              <FundBalanceCards context={detail.context} amounts={amounts} />
 
               {voucher ? <FundVoucherPanel voucher={voucher} onClose={() => setVoucher(null)} /> : null}
 

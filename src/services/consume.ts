@@ -579,6 +579,16 @@ export function cleanupMocModes(data: { MocNo?: string; Confirm: boolean }) {
   });
 }
 
+/* ---------------- MODE_SF 消费模式目录 ---------------- */
+
+/** 消费模式目录与机型能力：取自系统参数 MODE_SF，供各页面共用下拉与文案。 */
+export function fetchConsumeModeOptions() {
+  return request<{
+    options: Array<{ value: number; label: string; hint?: string }>;
+    capabilities: Array<{ value: number; label: string; group?: string; modes: number[] }>;
+  }>({ url: '/consume/mode-options', method: 'get' });
+}
+
 /* ---------------- 终端机 ---------------- */
 
 export function fetchTerminals(params?: {
@@ -596,6 +606,7 @@ export function fetchTerminals(params?: {
     ConsumePage<ConsumeTerminalRow> & {
       useTypes: Array<{ value: number; label: string }>;
       modeOptions: Array<{ value: number; label: string }>;
+      modeCapabilities: Array<{ value: number; label: string; modes: number[] }>;
     }
   >({ url: '/consume/terminals', method: 'get', params });
 }
@@ -1013,10 +1024,16 @@ export function switchMocLog(enabled: boolean) {
 
 /* ---------------- 公共字典 ---------------- */
 
-/** 消费模式码：与 CS 的 Consume_Mode 一致，0 记次 / 1 记份 / 2 键值 / 3 金额 */
+/** 消费模式码兜底表：与系统参数 MODE_SF 一致
+ *  0 记次 / 1 记份 / 2 键值 / 3 金额 / 4 菜谱 / 5 时长 / 6 自定义单价 / 255 餐别模式。
+ *  运行时下拉优先用后端 /consume/terminals 返回的 modeOptions（取自 MODE_SF）。 */
 export const CONSUME_MODES: ConsumeOption[] = [
   { value: 0, label: '记次' },
   { value: 1, label: '记份' },
   { value: 2, label: '键值' },
   { value: 3, label: '金额' },
+  { value: 4, label: '菜谱' },
+  { value: 5, label: '时长' },
+  { value: 6, label: '自定义单价' },
+  { value: 255, label: '餐别模式' },
 ];

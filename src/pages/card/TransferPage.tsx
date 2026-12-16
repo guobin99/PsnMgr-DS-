@@ -5,6 +5,7 @@ import { usePermission } from '@/hooks/usePermission';
 import WriteCardButton from '@/components/CardReader/WriteCardButton';
 import { fetchTransferContext, fetchTransferRecord, fetchTransferRecords, submitTransfer } from '@/services/cardFund';
 import type { CardTransferContext, CardTransferResult } from '@/types/cardFund';
+import type { IcCardInfo } from '@/services/cardReader';
 import { cardStateText, money, newRequestNo as makeRequestNo } from './accountShared';
 import {
   FundAccountPanel,
@@ -15,6 +16,7 @@ import {
   FundQuickAmounts,
   FundRecordSection,
   FundVoucherPanel,
+  fundDisplayAmounts,
   amountRule,
   toMoneyText,
   type VoucherData,
@@ -46,15 +48,19 @@ export default function TransferPage() {
   const [requestNo, setRequestNo] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [tailInput, setTailInput] = useState('');
+  const [scannedCard, setScannedCard] = useState<IcCardInfo | null>(null);
 
   const amount = Form.useWatch('Amount', form);
   const context = detail?.context;
   const limits = detail?.limits;
-  const before = context?.balance ?? 0;
-  const smallBefore = context?.smallBalance ?? 0;
+  const amounts = fundDisplayAmounts(context, scannedCard);
+  const dbBefore = context?.balance ?? 0;
+  const before = amounts.balance;
+  const smallBefore = amounts.smallBalance;
   const smallMax = limits?.smallAccountMax ?? 0;
-  const transferable = limits?.transferable ?? 0;
-  const smallAvailable = limits?.smallAvailable ?? 0;
+  // 界面额度按卡片实读余额计算；服务端仍按库内余额校验
+  const transferable = Math.max(0, before);
+  const smallAvailable = Math.max(0, smallMax - smallBefore);
   const numericAmount = Number(amount) || 0;
   const afterBalance = before - numericAmount;
   const afterSmall = smallBefore + numericAmount;
@@ -95,6 +101,7 @@ export default function TransferPage() {
   );
 
   const handleReadCard = (value?: string) => {
+    setScannedCard(null);
     const text = (value ?? cardNo).trim();
     if (!text && !personId) {
       message.warning('请输入卡号或从左侧选择人员');
@@ -105,6 +112,7 @@ export default function TransferPage() {
 
   const handleReset = () => {
     setDetail(null);
+    setScannedCard(null);
     setPersonId(undefined);
     setCardNo('');
     setVoucher(null);
@@ -141,19 +149,21 @@ export default function TransferPage() {
         PersonId: context.personId,
         CardNo: context.cardNo ?? undefined,
         Amount: toMoneyText(values.Amount),
-        BeforeBalance: toMoneyText(before),
+        BeforeBalance: toMoneyText(dbBefore),
+        CardBalance: amounts.source === 'card' ? toMoneyText(amounts.balance) : undefined,
         Password: values.Password,
         Remark: values.Remark?.trim() || undefined,
         RequestNo: requestNo,
         CardWritten: values.CardWritten === true,
       });
+      const nextMainBalance = result.cardAfterBalance ?? afterBalance;
       setVoucher({
         title: '转账凭证',
         voucherNo: result.voucherNo,
         cardNo: result.cardNo,
         amount: result.amount,
-        beforeBalance: result.beforeBalance,
-        afterBalance: result.afterBalance,
+        beforeBalance: result.cardBeforeBalance ?? result.beforeBalance,
+        afterBalance: result.cardAfterBalance ?? result.afterBalance,
         opUser: result.opUser,
         opTime: result.opTime,
         extra: [
@@ -165,6 +175,12 @@ export default function TransferPage() {
       else message.success(`转账成功，凭证号 ${result.voucherNo ?? '-'}`);
       setRequestNo('');
       setConfirmOpen(false);
+      // 交易成功后保留卡片口径：主账户/小账户更新为写卡后的新余额
+      setScannedCard((prev) =>
+        prev && typeof prev.mainBalance === 'number'
+          ? { ...prev, mainBalance: nextMainBalance, smallBalance: afterSmall }
+          : prev,
+      );
       setRefreshToken((prev) => prev + 1);
       await loadContext({ personId: context.personId }, { keepVoucher: true });
     } catch (error) {
@@ -183,7 +199,10 @@ export default function TransferPage() {
           onReadCard={handleReadCard}
           loading={loading}
           activePersonId={personId}
-          onSelectPerson={(id) => loadContext({ personId: id })}
+          onSelectPerson={(id) => {
+            setScannedCard(null);
+            loadContext({ personId: id });
+          }}
           hint="只有 IC 卡可以办理小账户转账"
           onScanCard={(card) => {
             if (!card.cardNo) {
@@ -191,6 +210,7 @@ export default function TransferPage() {
               return;
             }
             setCardNo(card.cardNo);
+            setScannedCard(card);
             loadContext({ cardNo: card.cardNo });
           }}
         />
@@ -230,7 +250,7 @@ export default function TransferPage() {
           <div className="fund-detail-layout">
             <div className="fund-info-column">
               <FundAccountPanel context={detail.context} />
-              <FundBalanceCards context={detail.context} />
+              <FundBalanceCards context={detail.context} amounts={amounts} />
 
               {voucher ? <FundVoucherPanel voucher={voucher} onClose={() => setVoucher(null)} /> : null}
 

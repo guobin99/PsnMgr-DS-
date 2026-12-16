@@ -44,11 +44,13 @@ export interface CardVerifyResponse {
   balance: number;
   smallBalance: number;
   icBalance: number;
+  /** 未结清挂账合计：卡内 + 挂账 == 库内 时不视为不一致 */
+  arrearsFund?: number;
   canWrite: boolean;
   reason?: string;
 }
 
-export type CardWriteScene = 'READ' | 'ISSUE' | 'CHANGE' | 'RECHARGE' | 'WITHDRAW' | 'TRANSFER' | 'PASSWORD' | 'DCORDER' | 'BIND';
+export type CardWriteScene = 'READ' | 'ISSUE' | 'CHANGE' | 'RECHARGE' | 'WITHDRAW' | 'TRANSFER' | 'PASSWORD' | 'DCORDER' | 'BIND' | 'CORRECTION' | 'REVERSAL' | 'BALANCE_ADJUST' | 'MANUAL_CONSUME';
 
 /** 取读卡器参数 */
 export function fetchReaderOptions(): Promise<ReaderOptionsResponse> {

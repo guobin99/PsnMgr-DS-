@@ -51,6 +51,7 @@ const registry: Record<string, ComponentType> = {
   '/card/subsidy': lazy(() => import('@/pages/card/SubsidyPage')),
   '/card/cashier-auth': lazy(() => import('@/pages/card/CashierAuthPage')),
   '/card/pay-order': lazy(() => import('@/pages/card/PayOrderPage')),
+  '/card/balance-adjust': lazy(() => import('@/pages/card/BalanceAdjustPage')),
 
   // 卡务中心-结算与报表
   '/card/report/cashier': lazy(() => import('@/pages/card/report/CashierReportPage')),
@@ -85,6 +86,21 @@ const registry: Record<string, ComponentType> = {
   '/consume/manual': lazy(() => import('@/pages/consume/biz/ManualPage')),
   '/consume/import': lazy(() => import('@/pages/consume/biz/ImportPage')),
   '/consume/reversal': lazy(() => import('@/pages/consume/biz/ReversalPage')),
+
+  // 消费管理-明细报表
+  '/consume/report/normal': lazy(() => import('@/pages/consume/report/NormalDetailPage')),
+  '/consume/report/correction': lazy(() => import('@/pages/consume/report/CorrectionDetailPage')),
+  '/consume/report/abnormal': lazy(() => import('@/pages/consume/report/AbnormalDetailPage')),
+  '/consume/report/time': lazy(() => import('@/pages/consume/report/TimeDetailPage')),
+  '/consume/report/qrcode-log': lazy(() => import('@/pages/consume/report/QrcodeLogPage')),
+
+  // 消费管理-汇总报表
+  '/consume/summary/dept': lazy(() => import('@/pages/consume/report/DeptSummaryPage')),
+  '/consume/summary/person': lazy(() => import('@/pages/consume/report/PersonSummaryPage')),
+  '/consume/summary/repast': lazy(() => import('@/pages/consume/report/RepastSummaryPage')),
+  '/consume/summary/moc': lazy(() => import('@/pages/consume/report/MocSummaryPage')),
+  '/consume/summary/ware': lazy(() => import('@/pages/consume/report/WareSummaryPage')),
+  '/consume/summary/qrcode': lazy(() => import('@/pages/consume/report/QrcodeSummaryPage')),
 }
 
 /** 查找路径对应的真实页面；未注册返回 null，由调用方回退占位组件 */

@@ -824,7 +824,7 @@ export interface ConsumeKeyFillRequest {
   Preview?: boolean;
 }
 
-/** 消费模式候选：0 记次 / 1 记份 / 2 键值 / 3 金额 */
+/** 消费模式候选：取自系统参数 MODE_SF（0记次/1记份/2键值/3金额/4菜谱/5时长/6自定义单价/255餐别模式） */
 export interface ConsumeMocModeOption {
   value: number;
   label: string;

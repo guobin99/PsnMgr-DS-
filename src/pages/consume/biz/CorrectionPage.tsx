@@ -20,6 +20,8 @@ import type { ColumnsType } from 'antd/es/table';
 import { DownloadOutlined, ReloadOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { usePermission } from '@/hooks/usePermission';
+import ReadCardButton from '@/components/CardReader/ReadCardButton';
+import WriteCardButton from '@/components/CardReader/WriteCardButton';
 import type {
   ConsumeCorrectionCandidate,
   ConsumeCorrectionPreview,
@@ -33,7 +35,8 @@ import {
   previewCorrection,
   submitCorrection,
 } from '@/services/consume-biz';
-import { ConsumeEmpty, ConsumePageHeader, formatTime, money, consumeModeText } from '../shared';
+import { fetchConsumeModeOptions } from '@/services/consume';
+import { ConsumeDeptSelect, ConsumeEmpty, ConsumePageHeader, formatTime, money, consumeModeText } from '../shared';
 
 /**
  * 900222 消费纠错。
@@ -58,6 +61,8 @@ export default function ConsumeCorrectionPage() {
 
   const [range, setRange] = useState<[Dayjs, Dayjs]>([dayjs().startOf('day'), dayjs().endOf('day')]);
   const [keyword, setKeyword] = useState('');
+  const [deptId, setDeptId] = useState<number | null>(null);
+  const [deptNo, setDeptNo] = useState<string | undefined>(undefined);
   const [mocNo, setMocNo] = useState('');
   const [onlyCorrectable, setOnlyCorrectable] = useState(false);
 
@@ -67,12 +72,17 @@ export default function ConsumeCorrectionPage() {
   const [pageSize, setPageSize] = useState(50);
   const [loading, setLoading] = useState(false);
   const [settleDate, setSettleDate] = useState<string | null>(null);
+  // 消费模式文案取自系统参数 MODE_SF
+  const [modeOptions, setModeOptions] = useState<Array<{ value: number; label: string }>>([]);
 
   const [previewOpen, setPreviewOpen] = useState(false);
   const [preview, setPreview] = useState<ConsumeCorrectionPreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm<{ reasonType: number; reason?: string }>();
+  // IC 卡物理写卡：读卡取真实卡号（防拿错卡），写卡成功后才允许提交
+  const [writeCardNo, setWriteCardNo] = useState<string>('');
+  const [cardWritten, setCardWritten] = useState(false);
 
   const [resultOpen, setResultOpen] = useState(false);
   const [result, setResult] = useState<ConsumeCorrectionResult | null>(null);
@@ -84,9 +94,10 @@ export default function ConsumeCorrectionPage() {
       beginTime: range[0].format('YYYY-MM-DD HH:mm:ss'),
       endTime: range[1].format('YYYY-MM-DD HH:mm:ss'),
       keyword: keyword.trim() || undefined,
+      deptNo,
       mocNo: mocNo.trim() || undefined,
     }),
-    [keyword, mocNo, range],
+    [keyword, deptNo, mocNo, range],
   );
 
   const load = useCallback(
@@ -113,6 +124,17 @@ export default function ConsumeCorrectionPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
+  useEffect(() => {
+    fetchConsumeModeOptions()
+      .then((result) => setModeOptions(result.options ?? []))
+      .catch(() => setModeOptions([]));
+  }, []);
+
+  const modeLabel = useCallback(
+    (value?: number | null) => modeOptions.find((item) => item.value === Number(value))?.label ?? consumeModeText(value),
+    [modeOptions],
+  );
+
   const visibleRows = useMemo(
     () => (onlyCorrectable ? rows.filter((item) => item.canCorrect) : rows),
     [onlyCorrectable, rows],
@@ -123,6 +145,8 @@ export default function ConsumeCorrectionPage() {
     setPreview(null);
     setPreviewLoading(true);
     form.resetFields();
+    setWriteCardNo('');
+    setCardWritten(false);
     try {
       const data = await previewCorrection(item.row.idKey);
       setPreview(data);
@@ -136,6 +160,10 @@ export default function ConsumeCorrectionPage() {
 
   const submit = async () => {
     if (!preview) return;
+    if (preview.requireCardWrite && !cardWritten) {
+      message.warning('IC 卡需先写卡，请放卡写入退款后余额再提交');
+      return;
+    }
     const values = await form.validateFields();
     setSubmitting(true);
     try {
@@ -145,6 +173,9 @@ export default function ConsumeCorrectionPage() {
         reason: values.reason,
         // 预览下发的确认码：后端据此判断“确实预览过”，5 分钟有效
         confirmToken: preview.confirmToken,
+        // IC 卡物理写卡凭据（非 IC 卡时后端忽略）
+        cardWritten,
+        writeCardNo: cardWritten ? writeCardNo : undefined,
       });
       message.success(data.message ?? '纠错完成');
       setPreviewOpen(false);
@@ -210,7 +241,7 @@ export default function ConsumeCorrectionPage() {
     },
     { title: '机号', width: 100, render: (_, item) => item.row.mocNo ?? '-' },
     { title: '餐别', width: 110, render: (_, item) => item.row.repastName ?? item.row.repastNo ?? '-' },
-    { title: '模式', width: 80, render: (_, item) => consumeModeText(item.row.consumeMode) },
+    { title: '模式', width: 80, render: (_, item) => modeLabel(item.row.consumeMode) },
     {
       title: '金额',
       width: 110,
@@ -302,6 +333,28 @@ export default function ConsumeCorrectionPage() {
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             onPressEnter={() => void load(1)}
+            suffix={
+              <ReadCardButton
+                variant="icon"
+                size="small"
+                type="text"
+                withDiagnostics={false}
+                text="读卡"
+                title="用本机读卡器读取卡号后自动填入查询条件"
+                onCardNoRead={(result) => {
+                  if (!result.cardNo) return;
+                  // 只改关键词：useEffect([query]) 会自动按新卡号重新查询
+                  setKeyword(result.cardNo);
+                }}
+              />
+            }
+          />
+          <ConsumeDeptSelect
+            value={deptId}
+            onChange={(nextId, nextNo) => {
+              setDeptId(nextId);
+              setDeptNo(nextNo);
+            }}
           />
           <Input
             allowClear
@@ -350,7 +403,7 @@ export default function ConsumeCorrectionPage() {
         okText="确认纠错"
         cancelText="取消"
         confirmLoading={previewLoading || submitting}
-        okButtonProps={{ disabled: !preview, danger: true }}
+        okButtonProps={{ disabled: !preview || Boolean(preview?.requireCardWrite && !cardWritten), danger: true }}
         onOk={() => void submit()}
         onCancel={() => setPreviewOpen(false)}
         destroyOnHidden
@@ -385,6 +438,53 @@ export default function ConsumeCorrectionPage() {
                 <Input.TextArea rows={3} maxLength={200} showCount placeholder="例如：终端重复刷了一次，已与现场确认" />
               </Form.Item>
             </Form>
+            {preview.requireCardWrite ? (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginTop: 4 }}
+                message="IC 卡纠错：请先把卡放到读卡器上读卡，再将退款后的余额写入卡内，写卡成功后才能确认纠错"
+              />
+            ) : null}
+            {preview.requireCardWrite ? (
+              <div style={{ marginTop: 10, padding: 10, border: '1px dashed var(--ant-color-border)', borderRadius: 6 }}>
+                <Space wrap size={8} align="center">
+                  <ReadCardButton
+                    variant="button"
+                    size="small"
+                    text="读取卡号"
+                    title="用本机读卡器读取该人员卡片的真实卡号（写卡防错校验用）"
+                    onCardNoRead={(result) => {
+                      if (!result.cardNo) return;
+                      setWriteCardNo(result.cardNo);
+                      setCardWritten(false);
+                    }}
+                  />
+                  <span style={{ color: 'var(--ant-color-text-secondary)', fontSize: 12 }}>
+                    {writeCardNo ? `已读到卡号 ${writeCardNo}` : '尚未读卡'}
+                  </span>
+                </Space>
+                <div style={{ marginTop: 8 }}>
+                  <WriteCardButton
+                    scene="CORRECTION"
+                    personId={preview.idKey}
+                    requestNo={preview.confirmToken}
+                    expectCardNo={writeCardNo || preview.cardNoFull || undefined}
+                    text={`写入卡内余额 ¥${money(preview.writeBalance ?? preview.balanceAfter)}`}
+                    tooltip="把退款后的主账户余额写入卡片（与充值同口径，写后回读校验），成功后才可确认纠错"
+                    disabled={!writeCardNo}
+                    payload={() => ({ mainBalance: preview.writeBalance ?? preview.balanceAfter })}
+                    onWritten={(result) => {
+                      setWriteCardNo(result.card?.cardNo || writeCardNo);
+                      setCardWritten(true);
+                    }}
+                  />
+                </div>
+                {cardWritten ? (
+                  <div style={{ marginTop: 6, color: '#3f8600', fontSize: 12 }}>✓ 已写卡并通过回读校验</div>
+                ) : null}
+              </div>
+            ) : null}
             <Alert
               type="warning"
               showIcon

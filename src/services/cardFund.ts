@@ -45,8 +45,8 @@ async function download(url: string, params: Record<string, unknown> | undefined
     const text = await blob.text();
     let message = '导出失败，请稍后重试';
     try {
-      const body = JSON.parse(text) as { message?: string };
-      if (body?.message) message = body.message;
+      const body = JSON.parse(text) as { message?: string; Message?: string; MessageDetail?: string };
+      if (body?.message || body?.Message) message = body.message || body.Message || message;
     } catch {
       /* 使用兜底提示 */
     }

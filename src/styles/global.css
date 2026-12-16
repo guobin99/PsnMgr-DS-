@@ -4505,3 +4505,8 @@ a {
 .consume-summary .ant-statistic-content {
   font-size: 18px;
 }
+
+/* 消费业务“部门”筛选框：右侧眼睛图标 + 下拉箭头留出空间 */
+.consume-dept-select .ant-select-selector {
+  padding-right: 46px !important;
+}
