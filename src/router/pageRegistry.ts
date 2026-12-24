@@ -67,6 +67,24 @@ const registry: Record<string, ComponentType> = {
   '/card/blacklist': lazy(() => import('@/pages/card/maint/BlacklistPage')),
   '/card/settlement': lazy(() => import('@/pages/card/maint/SettlementPage')),
 
+  // 考勤管理-基础设置（8 页）
+  '/attendance/account': lazy(() => import('@/pages/attendance/AccountsPage')),
+  '/attendance/rule': lazy(() => import('@/pages/attendance/RulesPage')),
+  '/attendance/leave-type': lazy(() => import('@/pages/attendance/LeaveTypesPage')),
+  '/attendance/holiday': lazy(() => import('@/pages/attendance/HolidaysPage')),
+  '/attendance/terminal': lazy(() => import('@/pages/attendance/TerminalsPage')),
+  '/attendance/person': lazy(() => import('@/pages/attendance/PersonsPage')),
+  '/attendance/shift': lazy(() => import('@/pages/attendance/ShiftsPage')),
+  '/attendance/schedule': lazy(() => import('@/pages/attendance/SchedulePage')),
+
+  // 考勤管理-异常处理（6 页）
+  '/attendance/leave': lazy(() => import('@/pages/attendance/LeavePage')),
+  '/attendance/adjust': lazy(() => import('@/pages/attendance/ClassAdjustPage')),
+  '/attendance/makeup': lazy(() => import('@/pages/attendance/RestAdjustPage')),
+  '/attendance/overtime': lazy(() => import('@/pages/attendance/OvertimePage')),
+  '/attendance/makeup-card': lazy(() => import('@/pages/attendance/SupplyPage')),
+  '/attendance/supplement': lazy(() => import('@/pages/attendance/FillPage')),
+
   // 消费管理 - 基础资料
   '/consume/area': lazy(() => import('@/pages/consume/AreaPage')),
   '/consume/repast': lazy(() => import('@/pages/consume/RepastPage')),

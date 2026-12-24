@@ -27,6 +27,46 @@ export function formatDate(value?: string | null): string {
   return value.slice(0, 10);
 }
 
+export interface CardDeptTreeSelectOption {
+  value: number;
+  title: string;
+  deptNo?: string;
+  disabled: boolean;
+  children: CardDeptTreeSelectOption[];
+}
+
+/** 部门 TreeSelect 树形选项：按部门编号推导父子层级，停用部门不可选 */
+export function buildCardDeptTreeSelectOptions(nodes: CardDeptNode[]): CardDeptTreeSelectOption[] {
+  const map = new Map<number, CardDeptTreeSelectOption>();
+  nodes.forEach((node) => {
+    map.set(node.deptId, {
+      value: node.deptId,
+      title: node.deptName ?? '未命名部门',
+      deptNo: node.deptNo ?? undefined,
+      disabled: node.isDel === true,
+      children: [],
+    });
+  });
+  const roots: CardDeptTreeSelectOption[] = [];
+  nodes.forEach((node) => {
+    const current = map.get(node.deptId);
+    if (!current) return;
+    const parent = node.parentId != null ? map.get(node.parentId) : undefined;
+    if (parent && parent !== current) parent.children.push(current);
+    else roots.push(current);
+  });
+  return roots;
+}
+
+/** 部门下拉搜索：按部门名称或部门编号模糊匹配（不区分大小写） */
+export function matchCardDeptOption(input: string, node: unknown): boolean {
+  const keyword = input.trim().toLowerCase();
+  if (!keyword) return false;
+  const item = node as { title?: unknown; deptNo?: string | null };
+  const name = typeof item.title === 'string' ? item.title : '';
+  return name.toLowerCase().includes(keyword) || (item.deptNo ?? '').toLowerCase().includes(keyword);
+}
+
 /** 部门扁平表转 AntD 树，节点显示「部门名 + 含下级在册人数」 */
 export function buildCardDeptTree(nodes: CardDeptNode[], showDisabled = true): DataNode[] {
   const visible = showDisabled ? nodes : nodes.filter((node) => node.isDel !== true);

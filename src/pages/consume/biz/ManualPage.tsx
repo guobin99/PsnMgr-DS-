@@ -112,6 +112,8 @@ export default function ConsumeManualPage() {
   const searchTimer = useRef<number | undefined>(undefined);
   // 默认餐别只在首次加载选项时回填一次，之后用户清空则按后端默认口径
   const repastInitRef = useRef(false);
+  // 读卡选人：区分“程序回写 personId”与“用户从下拉选人”，避免把刚读到的卡内余额清掉
+  const cardReadPickRef = useRef(false);
 
   // IC 卡物理写卡：读卡取真实卡号（防拿错卡），写卡成功后才允许提交
   const [writeCardNo, setWriteCardNo] = useState<string>('');
@@ -273,7 +275,10 @@ export default function ConsumeManualPage() {
         if (list.some((item) => item.personId === hit.personId)) return prev;
         return { ...prev, persons: [hit, ...list].slice(0, 20) };
       });
+      cardReadPickRef.current = true;
       form.setFieldsValue({ personId: hit.personId });
+      // setFieldsValue 可能不触发 onValuesChange（重复读同一张卡），用微任务兜底复位
+      queueMicrotask(() => { cardReadPickRef.current = false; });
       setPersonInfo(hit);
       setPreview(null);
       setHint([]);
@@ -483,6 +488,11 @@ export default function ConsumeManualPage() {
           onValuesChange={(changed) => {
             if (changed.consumeMode !== undefined) setMode(changed.consumeMode as number);
             if (changed.personId !== undefined) {
+              if (cardReadPickRef.current) {
+                // 读卡选人已经写入卡片快照并重置过写卡状态，这里不要再清空
+                cardReadPickRef.current = false;
+                return;
+              }
               const matched = (options?.persons ?? []).find((item) => item.personId === changed.personId) ?? null;
               if (matched?.isIcCard) {
                 // IC 卡人员必须读卡选人，不允许从下拉里直接选

@@ -63,10 +63,15 @@ const instance = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
+/** 批量登记/作业查询可能逐条写库，放宽超时避免被全局 20 秒误判为“网络异常” */
+const LONG_TIMEOUT_PATH = /\/batch(?:\/|$)|\/batch-jobs(?:\/|$)/i
+const LONG_TIMEOUT_MS = 180000
+
 instance.interceptors.request.use((config) => {
   const token = readString(STORAGE_KEYS.token)
   if (token) config.headers.Authorization = `Bearer ${token}`
   config.headers['X-Client'] = 'psnmgr-bs'
+  if (LONG_TIMEOUT_PATH.test(config.url || '')) config.timeout = LONG_TIMEOUT_MS
   return config
 })
 
@@ -93,7 +98,7 @@ instance.interceptors.response.use(
     const isLoginRequest = (error.config?.url ?? '').includes('/auth/login')
 
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
-      throw new ApiError('网络异常或服务不可用（请求超时）', { kind: 'network', status })
+      throw new ApiError('请求超时，服务端可能仍在执行或已完成写入，请刷新列表确认结果后再试', { code: 'CLIENT_TIMEOUT', kind: 'network', status })
     }
     if (!error.response) {
       throw new ApiError('网络异常或服务不可用', { kind: 'network' })

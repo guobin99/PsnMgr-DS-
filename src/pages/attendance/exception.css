@@ -1,0 +1,309 @@
+/* 考勤管理-异常处理：三套前端共用（PsnMgr / PsnMgr(DS) / PsnMgrDemo），颜色走 Ant Design 主题变量 */
+.exc-layout {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+/* 部门树与「人员考勤信息」完全同款：att-panel + CardDeptTreePanel，此处只控制宽度 */
+.exc-sider {
+  width: 250px;
+  flex: none;
+}
+
+.exc-sider.is-compact {
+  width: 230px;
+}
+
+.exc-sider.is-compact .card-tree-panel {
+  height: 320px;
+  margin-bottom: 0;
+}
+
+.exc-person-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 3px 10px;
+  border: 1px solid var(--ant-color-border, #d9d9d9);
+  border-radius: 6px;
+  background: var(--ant-color-bg-container, #fff);
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.exc-person-trigger:hover {
+  border-color: var(--ant-color-primary, #1677ff);
+}
+
+.exc-person-trigger.is-disabled {
+  background: var(--ant-color-fill-quaternary, #f5f5f5);
+  color: var(--ant-color-text-disabled, #bfbfbf);
+  cursor: not-allowed;
+}
+
+.exc-person-trigger-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.exc-person-trigger.is-placeholder .exc-person-trigger-text {
+  color: var(--ant-color-text-placeholder, #bfbfbf);
+}
+
+.exc-person-modal-body {
+  display: flex;
+  gap: 12px;
+  height: 460px;
+}
+
+.exc-person-modal-left {
+  width: 230px;
+  flex: none;
+  overflow: hidden;
+}
+
+.exc-person-modal-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.exc-person-modal-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.exc-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.exc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.exc-filters .ant-select,
+.exc-filters .ant-picker {
+  min-width: 150px;
+}
+
+.exc-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: center;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: var(--ant-color-fill-quaternary, #f6f8fb);
+  font-size: 13px;
+}
+
+.exc-summary-bar b {
+  font-size: 15px;
+  color: var(--ant-color-primary, #2f6fed);
+}
+
+.exc-cell-locked {
+  background: #fff2f0 !important;
+}
+
+.exc-grid .ant-table-cell {
+  padding: 2px 3px !important;
+}
+
+.exc-grid .ant-select {
+  width: 100%;
+}
+
+/* 31 天网格：单元格仅渲染轻量按钮，点击时挂载单个共享下拉编辑器（避免 200×31 个 Select 同时挂载） */
+.exc-grid-cell-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.exc-grid-cell-btn:hover:not(:disabled) {
+  border-color: var(--ant-color-primary, #1677ff);
+  background: var(--ant-color-fill-quaternary, #fafafa);
+}
+
+.exc-grid-cell-btn.is-locked {
+  cursor: not-allowed;
+  background: #fff2f0;
+  color: var(--ant-color-text-disabled, #bfbfbf);
+}
+
+.exc-grid-cell-btn.is-cleared {
+  border-color: var(--ant-color-error, #ff4d4f);
+  color: var(--ant-color-error, #ff4d4f);
+}
+
+.exc-grid-cell-btn.is-empty::after {
+  content: '+';
+  margin-left: auto;
+  color: var(--ant-color-text-quaternary, #d9d9d9);
+}
+
+.exc-grid-cell-no {
+  flex: none;
+  font-weight: 600;
+}
+
+.exc-grid-cell-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ant-color-text-secondary, #64748b);
+}
+
+.exc-grid-editor {
+  position: fixed;
+  z-index: 1050;
+  padding: 4px;
+  border: 1px solid var(--ant-color-primary, #1677ff);
+  border-radius: 6px;
+  background: var(--ant-color-bg-container, #fff);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+}
+
+.exc-grid-editor .ant-select {
+  width: 100%;
+}
+
+.exc-day-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.3;
+  font-size: 12px;
+}
+
+.exc-day-head.is-weekend {
+  color: #d4380d;
+}
+
+.exc-day-head.is-out {
+  color: #bfbfbf;
+}
+
+.exc-job-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.exc-job-stat {
+  flex: 1 1 90px;
+  text-align: center;
+  padding: 8px 6px;
+  border-radius: 8px;
+  background: var(--ant-color-fill-quaternary, #f6f8fb);
+}
+
+.exc-job-stat span {
+  display: block;
+  font-size: 12px;
+  color: var(--ant-color-text-secondary, #64748b);
+}
+
+.exc-job-stat b {
+  font-size: 18px;
+}
+
+.exc-preview-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ant-color-fill-quaternary, #f6f8fb);
+  font-size: 13px;
+}
+
+.exc-apply-desc .ant-descriptions-item-label {
+  width: 120px;
+  white-space: nowrap;
+}
+
+.exc-legend {
+  font-size: 12px;
+  color: var(--ant-color-text-secondary, #64748b);
+  line-height: 1.7;
+}
+
+.exc-person-cell {
+  line-height: 1.35;
+}
+
+.exc-person-cell small {
+  color: var(--ant-color-text-secondary, #64748b);
+}
+
+.exc-hint-row {
+  margin-top: 8px;
+}
+
+/* 表单多列行：用 CSS Grid 等分各列，避免 AntD Space 的 .ant-space-item 包裹导致内部 flex:1 失效、列宽与控件高度不齐 */
+.exc-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+  align-items: start;
+}
+
+.exc-form-row.is-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.exc-form-row .ant-form-item {
+  margin-bottom: 16px;
+}
+
+.exc-form-row .ant-form-item-control-input {
+  min-height: 32px;
+}
+
+.exc-form-row .ant-form-item-control-input-content {
+  display: flex;
+  align-items: center;
+}
+
+.exc-form-row .ant-select,
+.exc-form-row .ant-picker,
+.exc-form-row .ant-input-number,
+.exc-form-row .ant-input-number-group-wrapper {
+  width: 100%;
+}
+
+.exc-form-hint {
+  margin: -10px 0 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ant-color-text-secondary, #64748b);
+}

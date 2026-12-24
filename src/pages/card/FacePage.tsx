@@ -39,49 +39,16 @@ import {
   uploadCardFace,
 } from '@/services/card';
 import type { CardDeptNode, CardFaceRow, CardFaceStat } from '@/types/card';
-import { FaceThumb, faceStatusTag, formatDateTime, invalidateFaceCache } from './shared';
+import {
+  FaceThumb,
+  buildCardDeptTreeSelectOptions,
+  faceStatusTag,
+  formatDateTime,
+  invalidateFaceCache,
+  matchCardDeptOption,
+} from './shared';
 import ReadCardButton from '@/components/CardReader/ReadCardButton';
 import FaceCaptureModal from '@/components/FaceCaptureModal';
-
-function buildDeptOptions(nodes: CardDeptNode[]) {
-  const map = new Map<
-    number,
-    { value: number; title: string; deptNo?: string; disabled: boolean; children: unknown[] }
-  >();
-  nodes.forEach((node) => {
-    map.set(node.deptId, {
-      value: node.deptId,
-      title: node.deptName ?? '未命名部门',
-      deptNo: node.deptNo ?? undefined,
-      disabled: node.isDel === true,
-      children: [],
-    });
-  });
-  const roots: unknown[] = [];
-  nodes.forEach((node) => {
-    const current = map.get(node.deptId);
-    if (!current) return;
-    const parent = node.parentId != null ? map.get(node.parentId) : undefined;
-    if (parent) (parent.children as unknown[]).push(current);
-    else roots.push(current);
-  });
-  return roots as Array<{
-    value: number;
-    title: string;
-    deptNo?: string;
-    disabled: boolean;
-    children: unknown[];
-  }>;
-}
-
-/** 部门下拉搜索：按部门名称或部门编号模糊匹配（不区分大小写）。 */
-function matchDeptOption(input: string, node: unknown) {
-  const keyword = input.trim().toLowerCase();
-  if (!keyword) return false;
-  const item = node as { title?: unknown; deptNo?: string | null };
-  const name = typeof item.title === 'string' ? item.title : '';
-  return name.toLowerCase().includes(keyword) || (item.deptNo ?? '').toLowerCase().includes(keyword);
-}
 
 const EMPTY_STAT: CardFaceStat = { total: 0, withPhoto: 0, pending: 0, approved: 0, rejected: 0, noPhoto: 0 };
 
@@ -158,7 +125,7 @@ export default function FacePage() {
     loadList();
   }, [loadList]);
 
-  const deptOptions = useMemo(() => buildDeptOptions(deptNodes), [deptNodes]);
+  const deptOptions = useMemo(() => buildCardDeptTreeSelectOptions(deptNodes), [deptNodes]);
 
   const refreshAll = (personId?: number) => {
     if (personId != null) invalidateFaceCache(personId);
@@ -322,7 +289,7 @@ export default function FacePage() {
             treeDefaultExpandAll
             allowClear
             showSearch
-            filterTreeNode={(input, node) => matchDeptOption(input, node)}
+            filterTreeNode={(input, node) => matchCardDeptOption(input, node)}
             placeholder="搜索部门名称/编号"
             value={deptId}
             onChange={(value: number) => {
